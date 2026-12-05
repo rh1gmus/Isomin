@@ -119,6 +119,10 @@ try:
     rc, r6 = apply(bad, tmp / "out6", "--allow-failing-baseline")
     check("apply: --allow-failing-baseline proceeds and says so in the report", rc == 0 and r6.get("verdict") == "PASS"
           and "already fail" in (tmp / "out6/APPLY.md").read_text(), r6)
+    rc, r7 = apply(repo, tmp / "out7", "--validate-args", "--pytest-args '--deselect tests/test_m.py::test_g'")
+    md7 = (tmp / "out7/APPLY.md").read_text() if (tmp / "out7/APPLY.md").exists() else ""
+    check("apply: deselected tests are named in the report with a warning (a smaller harness must be visible)",
+          rc == 0 and "--deselect tests/test_m.py::test_g" in md7 and "tests were deselected" in md7, md7[:300])
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

@@ -156,7 +156,7 @@ def main() -> int:
     orig_src, cand_src, harness = c(f"orig-repo/{src}"), c(f"cand-repo/{src}"), c(f"orig-repo/{tests}")
     rc, base_v = container(ws, a.image, "validate.py", "--orig", orig_src, "--cand", cand_src, "--harness", harness, *vargs)
     report: dict = {"tool": "isomin/apply", "branch": branch, "base": base, "project": project, "src": src, "tests": tests,
-                    "uncommitted_changes_not_included": dirty, "baseline": {"verdict": base_v.get("verdict"), "reasons": base_v.get("reasons", [])[:3]},
+                    "validate_args": a.validate_args, "uncommitted_changes_not_included": dirty, "baseline": {"verdict": base_v.get("verdict"), "reasons": base_v.get("reasons", [])[:3]},
                     "groups": [], "commits": []}
     outcomes = (base_v.get("baseline") or {}).get("outcomes", {})
     failing = sum(v for k, v in outcomes.items() if k in ("failed", "error"))
@@ -209,6 +209,10 @@ def main() -> int:
     L = [f"# Isomin apply: {branch}", "",
          f"Base `{base[:7]}`, project `{project}`, tree under test `{src}`, harness `{tests}`.",
          f"Final check (original vs the branch): **{fin.get('verdict')}**. Diff: {stat}.", ""]
+    if a.validate_args:
+        L += [f"Validation arguments: `{a.validate_args}`", ""]
+        if "--deselect" in a.validate_args or "-k " in a.validate_args:
+            L += ["Warning: tests were deselected, so the proof does not cover them. Name them in the review.", ""]
     if failing:
         L += [f"Warning: {failing} test(s) already fail on the untouched code (--allow-failing-baseline); they were compared as-is.", ""]
     if dirty:
