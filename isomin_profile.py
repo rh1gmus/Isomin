@@ -182,6 +182,7 @@ def main() -> int:
     file_rows.sort(key=lambda r: r["tottime_s"], reverse=True)
 
     meta, tail = runs[0]["meta"], runs[0]["tail"]
+    share = round(100 * (total if measured else 0.0) / min(r["meta"]["wall_s"] for r in runs), 1) if meta["wall_s"] > 0 else None
     rc = meta["rc"]
     verdict = {0: "PROFILED", 1: "PROFILED_WITH_FAILURES", 5: "NO_TESTS"}.get(rc, "TESTS_DID_NOT_RUN")  # 2 interrupted/collection error, 3 internal, 4 usage
     walls = [round(r["meta"]["wall_s"], 3) for r in runs]
@@ -190,6 +191,9 @@ def main() -> int:
         "src_functions": len(defs), "measured_functions": len(defs) - len(unmeasured), "unmeasured_functions": len(unmeasured),
         "measured_pct": round(100 * (len(defs) - len(unmeasured)) / len(defs)) if defs else None,
         "src_self_time_s": round(total, 4) if measured else 0.0,
+        "src_share_of_suite_wall_pct": share,
+        "warning": ("The src code is under 5% of the suite's wall time: the tests mostly wait or drive subprocesses/servers that this in-process profile cannot see. "
+                    "The ranking below is real but covers only a sliver of the runtime." if share is not None and share < 5 else None),
         "files": file_rows[:40],
         "hotspots": [{k: (round(v, 6) if isinstance(v, float) else v) for k, v in r.items()} for r in hot[:20]],
         "unmeasured": [{"file": d["file"], "func": d["func"], "line": d["line"]} for d in unmeasured[:200]],
