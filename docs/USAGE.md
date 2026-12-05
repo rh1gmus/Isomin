@@ -161,6 +161,23 @@ Writes `plans/index.md`, `plans/survey.json` and one `plans/projects/<project>.m
 
 A project is a directory with `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile` or `requirements*.txt`, or a `.git` entry (so a repository with no marker file is still one project); only loose scripts outside any of these form a `(root)` project. Virtualenvs (any `pyvenv.cfg`), caches, build output, vendored code and symlinks are skipped and listed. Readiness classes: `has-tests`, `scaffoldable`, `needs-mocks`, `analysis-only`; the class says what proof is available and whether a branch edit would be allowed later. Exact copies (same files, same contents) are grouped and named, and projects that share at least half of their non-trivial files are marked similar, so a copied project is planned once. A test-named file with no test functions is called out. Rankings are by complexity and are labelled unmeasured: complexity is not cost. Possible secrets are flagged by location and kind, never copied.
 
+## Apply fixes on a branch: isomin_apply.py
+
+Host-side (needs git, docker and a runner image with ruff and the project's dependencies). It makes mechanical fixes on a new branch of the target repo and commits only what the tests prove unchanged.
+
+```bash
+python isomin_apply.py --repo ~/code/myrepo --project . --image isomin-runner:myproject --out ~/isomin-runs/myrepo \
+    [--src src] [--tests tests] [--base HEAD] [--groups whitespace,pyupgrade-safe] [--validate-args "--freeze-time '2026-01-01 00:00:00'"]
+```
+- It works in a `git worktree` on a new branch `isomin/<base commit>`. Your checked-out branch and working tree are never touched, uncommitted changes are not included (it says so), and it never pushes or deletes your branches.
+- First it proves the project's tests pass on the untouched code. If any fail or the run is unstable it stops, removes the branch and worktree it just made, and edits nothing (`--allow-failing-baseline` overrides, recorded in the report).
+- Then it runs `autofix.py` one rule group at a time. A group that validates PASS becomes one commit with the rules, risk and verdict in the message; a group the tests catch is reverted and leaves no commit. Default groups are the ones that cannot change behavior; opt-in groups only run when named.
+- Writes `OUT/apply.json` and `OUT/APPLY.md` (review and discard commands included). `OUT` must be outside the repo.
+- Layout: the tree under test is `--src` (default `<project>/src`) and the harness `--tests` (default `<project>/tests`); tests must live outside `--src`. Flat layouts are refused for now. Files outside the project directory are not part of the sandbox.
+- Set `ISOMIN_DOCKER_USER=host` to have `isomin-docker` run as your uid, so files it writes are yours (the apply tool sets it).
+
+Test it with `python3 selftest/host_selftest.py` (it needs git and docker, so it runs on the host, not in the runner).
+
 ## Building the runner for a project: isomin-build
 
 `docker/isomin-build IMAGE pyproject.toml` (or `IMAGE pkg [pkg...]`) builds the base runner if needed and adds the project's

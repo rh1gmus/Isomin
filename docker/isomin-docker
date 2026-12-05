@@ -5,16 +5,18 @@
 # ISOMIN_FREEZE='YYYY-MM-DD HH:MM:SS' starts the container clock there (libfaketime), for scripts that run tests (triage).
 # ISOMIN_EXTRA_PYTHONPATH=/work/benchmods adds a dir (inside the container) holding a --bench module.
 # validate.py has its own --freeze-time, which freezes only the harness.
+# ISOMIN_DOCKER_USER=host runs the container as your uid:gid, so files it writes into WORKDIR are yours, not root's (default: root).
 set -eu
 [ $# -ge 3 ] || { sed -n '2,6p' "$0"; exit 2; }
 image=$1; work=$2; script=$3; shift 3
 here=$(cd "$(dirname "$0")/.." && pwd)
 pp=/isomin${ISOMIN_EXTRA_PYTHONPATH:+:$ISOMIN_EXTRA_PYTHONPATH}
+usr=""; [ "${ISOMIN_DOCKER_USER:-}" = host ] && usr="$(id -u):$(id -g)"
 run='import sys,runpy;sys.path.insert(0,"/isomin");sys.argv=sys.argv[1:];runpy.run_path("/isomin/"+sys.argv[0],run_name="__main__")'
 if [ -n "${ISOMIN_FREEZE:-}" ]; then
-    exec docker run --rm --network none -e "FAKETIME=@$ISOMIN_FREEZE" \
+    exec docker run --rm ${usr:+--user "$usr" -e HOME=/tmp} --network none -e "FAKETIME=@$ISOMIN_FREEZE" \
         -e LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 \
         -v "$here":/isomin:ro -v "$work":/work -w /work -e "PYTHONPATH=$pp" "$image" python -I -c "$run" "$script" "$@"
 fi
-exec docker run --rm --network none -v "$here":/isomin:ro -v "$work":/work -w /work -e "PYTHONPATH=$pp" \
+exec docker run --rm ${usr:+--user "$usr" -e HOME=/tmp} --network none -v "$here":/isomin:ro -v "$work":/work -w /work -e "PYTHONPATH=$pp" \
     "$image" python -I -c "$run" "$script" "$@"

@@ -37,6 +37,7 @@ Binding rules: `PLAN.md` Part A. Tool usage and pitfalls: `docs/USAGE.md`. This 
 11. **Deliver:** summary table (bytes, lines, runtime, memory, % change), verdict (PASS / PASS static-only with reason / FAIL, test count, runtimes), change log with risk, findings not applied (bugs, risky ideas, security), files (code + harness).
 
 Asked to look over a whole directory or many projects: run `isomin_survey.py DIR --out PLANS` first (static, never executes the target), then work project by project from its plan documents.
+To apply fixes to a repo, use `isomin_apply.py`: it edits only a new `isomin/*` branch and commits only groups the project's own tests prove unchanged. Never edit the user's checked-out branch.
 
 ## Verdict wording
 - `PASS` only from `validate.py` exit 0, with the mutation score and diffcheck result next to it. A weak score is stated, not hidden.
@@ -45,4 +46,4 @@ Asked to look over a whole directory or many projects: run `isomin_survey.py DIR
 ## Known limits (state them in reports)
 - Validate is only as strong as the harness. The corpus's hand-written harnesses knew the trap; a scaffolded one (blind) caught 59% of traps blind (43 of 73; 32/38 earlier was tuned on its misses). Domain-shaped inputs (formats, curves, schedules) must be added by hand.
 - Python guardrails: keep generator laziness, dict order, int vs true division, mutable defaults, exception types and messages, short-circuit order, input mutation, float summation order and `-0.0`.
-- Check the gate after changing any script: `docker/isomin-docker IMAGE $PWD/selftest selftest/selftest.py` and `corpus/run_corpus.py` (0 false PASS required).
+- Check the gate after changing any script: `docker/isomin-docker IMAGE $PWD/selftest selftest/selftest.py`, `python3 selftest/host_selftest.py` (after changing `isomin_apply.py`) and `corpus/run_corpus.py` (0 false PASS required).
