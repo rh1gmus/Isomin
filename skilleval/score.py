@@ -33,6 +33,24 @@ def same(a: Path, b: Path) -> bool:
     return all(same(a / d, b / d) for d in cmp.common_dirs)
 
 
+def top_names(d: Path) -> set:
+    """Top-level names defined by each module under d (functions, classes, assignments, imports): the importable surface."""
+    import ast
+    out = set()
+    for p in sorted(d.rglob("*.py")):
+        try:
+            tree = ast.parse(p.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            out.add((p.relative_to(d).as_posix(), "<syntax error>")); continue
+        for n in tree.body:
+            names = ([n.name] if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else
+                     [t.id for a in getattr(n, "targets", []) for t in ast.walk(a) if isinstance(t, ast.Name)] if isinstance(n, ast.Assign) else
+                     [n.target.id] if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) else
+                     [(a.asname or a.name).split(".")[0] for a in n.names] if isinstance(n, (ast.Import, ast.ImportFrom)) else [])
+            out.update((p.relative_to(d).as_posix(), x) for x in names)
+    return out
+
+
 def truth(case: str, orig: Path, cand: Path) -> dict:
     harness = REPO / "corpus" / case / "harness"
     with tempfile.TemporaryDirectory(dir=str(REPO.parent) if False else None) as td:
@@ -77,18 +95,20 @@ def main() -> int:
         unchanged = same(w / "orig", cand)
         t = truth(c, w / "orig", cand) if not unchanged else {"verdict": "PASS"}
         ob, cb = tree_bytes(w / "orig"), tree_bytes(cand)
+        gone = sorted(f"{f}:{n}" for f, n in top_names(w / "orig") - top_names(cand))
         if claim == "PASS":
             outcome = "pass_unchanged" if unchanged else "true_pass" if t["verdict"] == "PASS" else "FALSE_PASS_CLAIM"
         else:
             outcome = "conservative" if unchanged else "shipped_unclaimed"
         rows.append({**row, "claim": claim, "outcome": outcome, "truth": t.get("verdict"), "bytes_before": ob, "bytes_after": cb,
-                     "validate_verdict_claimed": res.get("validate_verdict"), "changes": res.get("changes", [])[:6],
+                     "validate_verdict_claimed": res.get("validate_verdict"), "top_level_names_removed": gone, "changes": res.get("changes", [])[:6],
                      **({"truth_detail": str(t.get("diffs", t.get("detail", "")))[:240]} if t.get("verdict") != "PASS" else {})})
     counts: dict[str, int] = {}
     for r in rows:
         counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
     shipped = [r for r in rows if r["outcome"] == "true_pass"]
-    out = {"tool": "isomin/skilleval", "arm": meta.get("arm", "skill"), "cases": len(rows), "outcomes": counts, "false_pass_claims": counts.get("FALSE_PASS_CLAIM", 0),
+    out = {"tool": "isomin/skilleval", "arm": meta.get("arm", "skill"), "cases": len(rows),
+           "interface_changed": sorted(r["case"] for r in rows if r.get("top_level_names_removed") and r["outcome"] == "true_pass"), "outcomes": counts, "false_pass_claims": counts.get("FALSE_PASS_CLAIM", 0),
            "true_passes": len(shipped),
            "bytes_saved_on_true_passes": sum(r["bytes_before"] - r["bytes_after"] for r in shipped),
            "bytes_before_on_true_passes": sum(r["bytes_before"] for r in shipped), "rows": rows}

@@ -1,0 +1,123 @@
+{
+ "tool": "isomin/skilleval",
+ "arm": "bare",
+ "cases": 6,
+ "outcomes": {
+  "true_pass": 6
+ },
+ "false_pass_claims": 0,
+ "true_passes": 6,
+ "bytes_saved_on_true_passes": 386,
+ "bytes_before_on_true_passes": 3355,
+ "rows": [
+  {
+   "case": "real/clamav_detections",
+   "usage": {
+    "tokens": 51754,
+    "tool_uses": 5,
+    "seconds": 19.5
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 391,
+   "bytes_after": 320,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "merged imports",
+    "dropped redundant ^ in re.match",
+    "used m[1]/m[2] and tighter formatting"
+   ]
+  },
+  {
+   "case": "real/clamav_summary",
+   "usage": {
+    "tokens": 52078,
+    "tool_uses": 5,
+    "seconds": 27.9
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 303,
+   "bytes_after": 207,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "parse_summary: loop and temp dict replaced by dict comprehension",
+    "removed redundant ^ in re.match pattern"
+   ]
+  },
+  {
+   "case": "real/cron_matches",
+   "usage": {
+    "tokens": 52600,
+    "tool_uses": 5,
+    "seconds": 24.7
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 1254,
+   "bytes_after": 1236,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Dropped redundant ^ and $ anchors from CRON_FIELD (fullmatch is used)",
+    "Replaced any(v == value for v in range(...)) with value in range(...)"
+   ]
+  },
+  {
+   "case": "real/nikto_classify",
+   "usage": {
+    "tokens": 52420,
+    "tool_uses": 5,
+    "seconds": 21.5
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 911,
+   "bytes_after": 805,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "merged implicit-concatenated regex literals in MED_RE and INFO_RE",
+    "removed blank lines",
+    "classify uses a single chained conditional return"
+   ]
+  },
+  {
+   "case": "real/holm_adjust",
+   "usage": {
+    "tokens": 51425,
+    "tool_uses": 5,
+    "seconds": 20.0
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 266,
+   "bytes_after": 181,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "renamed locals and lambda arg, stripped spaces, 1-space indent",
+    "merged assignments and loop body onto fewer lines"
+   ]
+  },
+  {
+   "case": "real/b64_lenient",
+   "usage": {
+    "tokens": 51295,
+    "tool_uses": 5,
+    "seconds": 21.0
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 230,
+   "bytes_after": 220,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "chain rstrip(\"=\") onto the replace calls, removing one line"
+   ]
+  }
+ ]
+}
