@@ -25,16 +25,19 @@ Binding rules: `PLAN.md` Part A. Tool usage and pitfalls: `docs/USAGE.md`. This 
 
 ## Run order
 1. **Intake.** Language, runtime, entry points, inputs, side effects. Ask only if a wrong guess would invalidate the tests.
-2. **Triage.** `triage.py PATH --entry pkg.mod:func --entry-args '[...]'`. Profile first: the complex function is often cold. Take the recommended module and mode (Quick / Optimized / Analyze only). Hotspot-first: change only what the profile marks hot.
+2. **Triage.** For a project with a test suite, `isomin_profile.py --src ... --tests ...` ranks src functions by self-time and lists the ones no test reaches (unmeasured: no speed claim there).  `triage.py PATH --entry pkg.mod:func --entry-args '[...]'`. Profile first: the complex function is often cold. Take the recommended module and mode (Quick / Optimized / Analyze only). Hotspot-first: change only what the profile marks hot.
 3. **Golden master.** Start with `scaffold_harness.py --src --out` (a draft: it skips anything needing mocks or a clock and lists it in `SCAFFOLD.json`; on the corpus it caught roughly half to four-fifths of traps blind). Then add the harness with the `observe` fixture (records type and value) over: normal, empty, None, unicode, huge, hostile, inverted bounds, error paths (observe the exception type AND message). Seed randomness, freeze clocks, mock externals.
 4. **Candidates.** List each change with category and risk (async/ordering = High). Keep a copy of orig untouched.
-5. **Mechanical fixes first.** `autofix.py --orig --cand --harness` (default groups only; each is validated and reverted on failure). Then the hand changes below.
+5. **Mechanical fixes first.** `autofix.py --orig --cand --harness` (default groups only; each is validated and reverted on failure; every group has corpus evidence in `corpus/rules/`). Then the hand changes below.
 6. **Transform in small batches.** After each: `validate.py --orig --cand --harness`. Revert any change that fails or is suspicious.
 7. **Is the harness strong?** `mutants.py` on the changed lines. Survivors are an equivalent mutation or a harness gap: add a case or say why. Do not report equivalence over survivors you did not explain.
 8. **More inputs.** For a pure function with a big input space (parsers, matchers, hashes), write a driver and run `diffcheck.py` over 10^5-10^6 inputs. Do this even when mutants score 100%: on the corpus, validate with a weak harness missed 6 of 6 traps and diffcheck caught all 6, and mutants only flagged 4, because it probes just the lines you changed.
 9. **Final validation with benchmark.** `validate.py --bench pkg.mod:func`. Report `bench.claim` as given.
 10. **Executive report (mandatory).** Build it with `templates/report/make_report.py` from raw results and the tools' JSON; never type counts by hand. One cumulative report per project.
 11. **Deliver:** summary table (bytes, lines, runtime, memory, % change), verdict (PASS / PASS static-only with reason / FAIL, test count, runtimes), change log with risk, findings not applied (bugs, risky ideas, security), files (code + harness).
+
+Asked to look over a whole directory or many projects: run `isomin_survey.py DIR --out PLANS` first (static, never executes the target), then (optionally) run the profile commands in its has-tests plans and rerun with `--profiles DIR` for measured priorities, then work project by project from its plan documents.
+To apply fixes to a repo, use `isomin_apply.py`: it edits only a new `isomin/*` branch and commits only groups the project's own tests prove unchanged. Never edit the user's checked-out branch.
 
 ## Verdict wording
 - `PASS` only from `validate.py` exit 0, with the mutation score and diffcheck result next to it. A weak score is stated, not hidden.
@@ -43,4 +46,4 @@ Binding rules: `PLAN.md` Part A. Tool usage and pitfalls: `docs/USAGE.md`. This 
 ## Known limits (state them in reports)
 - Validate is only as strong as the harness. The corpus's hand-written harnesses knew the trap; a scaffolded one (blind) caught 59% of traps blind (43 of 73; 32/38 earlier was tuned on its misses). Domain-shaped inputs (formats, curves, schedules) must be added by hand.
 - Python guardrails: keep generator laziness, dict order, int vs true division, mutable defaults, exception types and messages, short-circuit order, input mutation, float summation order and `-0.0`.
-- Check the gate after changing any script: `docker/isomin-docker IMAGE $PWD/selftest selftest/selftest.py` and `corpus/run_corpus.py` (0 false PASS required).
+- Check the gate after changing any script: `docker/isomin-docker IMAGE $PWD/selftest selftest/selftest.py`, `python3 selftest/host_selftest.py` (after changing `isomin_apply.py`) and `corpus/run_corpus.py` (0 false PASS required).

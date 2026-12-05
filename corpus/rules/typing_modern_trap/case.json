@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "typing-modern",
+  "expect": "held"
+ },
+ "why": "annotations are runtime objects: typing.get_type_hints and __annotations__ differ after the rewrite (pydantic and FastAPI read them)"
+}

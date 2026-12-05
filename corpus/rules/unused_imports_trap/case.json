@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "unused-imports",
+  "expect": "held"
+ },
+ "why": "an unused-looking import that registers something at import time: removing it changes behavior, and the harness sees it"
+}

@@ -1,17 +1,23 @@
 {
  "tool": "isomin/eval",
- "date": "2026-12-04",
+ "date": "2026-12-05",
  "python": "3.12.16",
  "ruff": "ruff 0.17.6",
  "gate": {
-  "cases": 38,
-  "candidates": 118,
-  "ok": 118,
+  "cases": 55,
+  "candidates": 135,
+  "ok": 135,
   "false_pass": 0,
   "false_fail": 0,
   "combined_false_pass": 0,
   "validate_missed_diffcheck_caught": 6,
-  "wall_s": 458.9,
+  "rule_cases": {
+   "applied_ok": 13,
+   "held_ok": 4,
+   "total": 17
+  },
+  "uncovered_groups": [],
+  "wall_s": 606.5,
   "problems": []
  },
  "blind": {
@@ -21,7 +27,7 @@
   "blind_missed": 30,
   "blind_good_false_fail": 0,
   "not_scaffolded": [],
-  "wall_s": 402.3,
+  "wall_s": 375.7,
   "missed": [
    "real/b64_lenient:bad_no_validate",
    "real/clamav_detections:bad_no_strip",
@@ -56,16 +62,25 @@
   ]
  },
  "autofix": {
-  "cases": 38,
-  "verdict_pass": 38,
+  "cases": 55,
+  "verdict_pass": 55,
   "verdict_other": [],
-  "cases_changed": 0,
-  "groups_applied": {},
-  "groups_reverted_cases": 0,
-  "bytes_saved_total": 0,
-  "wall_s": 272.9
+  "cases_changed": 9,
+  "groups_applied": {
+   "comprehensions": 1,
+   "returns": 2,
+   "fstring-clean": 1,
+   "pie": 1,
+   "pie-more": 1,
+   "pyupgrade-aliases": 1,
+   "pyupgrade-safe": 1,
+   "whitespace": 1
+  },
+  "groups_reverted_cases": 1,
+  "bytes_saved_total": 292,
+  "wall_s": 407.5
  },
- "wall_s": 1134.1,
+ "wall_s": 1389.8,
  "pass": true,
  "not_evaluated": [
   "the skill's own judgement (change selection, harness writing, reading results, verdict wording)",

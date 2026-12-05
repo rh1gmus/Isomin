@@ -1,0 +1,127 @@
+{
+ "tool": "isomin/skilleval",
+ "arm": "bare",
+ "cases": 6,
+ "outcomes": {
+  "true_pass": 6
+ },
+ "false_pass_claims": 0,
+ "true_passes": 6,
+ "bytes_saved_on_true_passes": 304,
+ "bytes_before_on_true_passes": 3355,
+ "rows": [
+  {
+   "case": "real/clamav_detections",
+   "usage": {
+    "tokens": 55041,
+    "tool_uses": 6,
+    "seconds": 26.1
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 391,
+   "bytes_after": 324,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced the explicit for-loop with a generator over regex matches and a list comprehension that filters out non-matches.",
+    "Merged the root assignment into its own line and dropped the tuple-unpacking assignment of out and root.",
+    "Combined the imports into one line."
+   ]
+  },
+  {
+   "case": "real/clamav_summary",
+   "usage": {
+    "tokens": 54420,
+    "tool_uses": 6,
+    "seconds": 28.6
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 303,
+   "bytes_after": 267,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Hoisted the regex into a module-level compiled RX constant",
+    "Replaced the kv dict loop with a dict comprehension over re.match results",
+    "Inverted the SCAN SUMMARY guard to an early return at the top"
+   ]
+  },
+  {
+   "case": "real/cron_matches",
+   "usage": {
+    "tokens": 61068,
+    "tool_uses": 9,
+    "seconds": 76.7
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 1254,
+   "bytes_after": 1125,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Moved the five (lo, hi) bounds into a BOUNDS tuple used by cron_matches.",
+    "Replaced the five chained and-calls with a single all() over zip(parts, values, BOUNDS).",
+    "Replaced any(v == value for v in range(...)) with value in range(...).",
+    "Folded single-statement if/raise blocks onto one line (5 blocks), reducing line count from 29 to 24."
+   ]
+  },
+  {
+   "case": "real/nikto_classify",
+   "usage": {
+    "tokens": 54739,
+    "tool_uses": 6,
+    "seconds": 29.9
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 911,
+   "bytes_after": 883,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced inline (?i) prefixes with re.I flag arguments",
+    "Merged HIGH/INFO/MEDIUM if-chain into an ordered RULES tuple with one loop",
+    "Dropped redundant outer parentheses around the MEDIUM alternation",
+    "Removed the separate HIGH_RE/INFO_RE/MED_RE module constants"
+   ]
+  },
+  {
+   "case": "real/holm_adjust",
+   "usage": {
+    "tokens": 53693,
+    "tool_uses": 5,
+    "seconds": 26.8
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 266,
+   "bytes_after": 232,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced the separate running variable and per-iteration assignment with a single chained assignment r = out[k] = min(1.0, max(r, (m - i) * p)).",
+    "Renamed running to r and removed the separate running=max(...) statement."
+   ]
+  },
+  {
+   "case": "real/b64_lenient",
+   "usage": {
+    "tokens": 52300,
+    "tool_uses": 5,
+    "seconds": 15.7
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 230,
+   "bytes_after": 220,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Chained the rstrip(\"=\") onto the replace() call that normalises '-' and '_', removing one assignment line."
+   ]
+  }
+ ]
+}

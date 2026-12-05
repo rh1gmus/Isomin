@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "pie",
+  "expect": "applied"
+ },
+ "why": "a pass after a docstring, a duplicate class field and a spread of a literal dict change nothing observable"
+}

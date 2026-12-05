@@ -1,0 +1,169 @@
+{
+ "tool": "isomin/skilleval",
+ "arm": "bare",
+ "cases": 9,
+ "outcomes": {
+  "true_pass": 9
+ },
+ "false_pass_claims": 0,
+ "true_passes": 9,
+ "bytes_saved_on_true_passes": 327,
+ "bytes_before_on_true_passes": 1485,
+ "rows": [
+  {
+   "case": "py/ascii_digits",
+   "usage": {
+    "tokens": 51107,
+    "tool_uses": 4,
+    "seconds": 17.4
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 144,
+   "bytes_after": 66,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "ascii_digits/m.py: 6-line loop replaced by one-line expression"
+   ]
+  },
+  {
+   "case": "py/round_half_even",
+   "usage": {
+    "tokens": 50612,
+    "tool_uses": 3,
+    "seconds": 14.5
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 37,
+   "bytes_after": 31,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "m.py: def money(x):return round(x,2) on one line"
+   ]
+  },
+  {
+   "case": "py/int_division",
+   "usage": {
+    "tokens": 51180,
+    "tool_uses": 4,
+    "seconds": 17.8
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 111,
+   "bytes_after": 57,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "total=0;n=0 merged into t=n=0, renamed vars, one-space indent, loop body on one line"
+   ]
+  },
+  {
+   "case": "py/input_mutation",
+   "usage": {
+    "tokens": 51054,
+    "tool_uses": 4,
+    "seconds": 16.7
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 68,
+   "bytes_after": 49,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "input_mutation/m.py: merged temp variable and return into a single-line def"
+   ]
+  },
+  {
+   "case": "py/mutable_default",
+   "usage": {
+    "tokens": 51555,
+    "tool_uses": 4,
+    "seconds": 21.2
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 59,
+   "bytes_after": 41,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "m.py: 1-space indent, no spaces after commas, acc.append(x) -> acc+=x, ; list(acc) -> [*acc]"
+   ]
+  },
+  {
+   "case": "py/error_message",
+   "usage": {
+    "tokens": 50965,
+    "tool_uses": 4,
+    "seconds": 18.5
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 209,
+   "bytes_after": 132,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "parse: partition('=') replaces 'in' check and split; renamed locals; 1-space indent"
+   ]
+  },
+  {
+   "case": "real/strip_html",
+   "usage": {
+    "tokens": 51409,
+    "tool_uses": 5,
+    "seconds": 24.3
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 282,
+   "bytes_after": 236,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "inline (?is) flags instead of flags=re.S|re.I",
+    "removed intermediate text reassignments"
+   ]
+  },
+  {
+   "case": "real/md_inline",
+   "usage": {
+    "tokens": 51384,
+    "tool_uses": 4,
+    "seconds": 19.3
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 292,
+   "bytes_after": 276,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "md_inline/m.py: 1-space indent, removed blank line"
+   ]
+  },
+  {
+   "case": "real/parse_when",
+   "usage": {
+    "tokens": 51766,
+    "tool_uses": 5,
+    "seconds": 20.4
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 283,
+   "bytes_after": 270,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Top-level 'from calendar import timegm' and 'from time import strptime' replace 'import time' and the lazy calendar import",
+    "Single strptime call with the format selected by a conditional"
+   ]
+  }
+ ]
+}

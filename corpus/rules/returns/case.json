@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "returns",
+  "expect": "applied"
+ },
+ "why": "return None, and else after return/raise/continue/break, keep the same control flow"
+}

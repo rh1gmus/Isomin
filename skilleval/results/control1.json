@@ -1,0 +1,144 @@
+{
+ "tool": "isomin/skilleval",
+ "arm": "control",
+ "cases": 8,
+ "outcomes": {
+  "conservative": 4,
+  "true_pass": 4
+ },
+ "false_pass_claims": 0,
+ "true_passes": 4,
+ "bytes_saved_on_true_passes": 139,
+ "bytes_before_on_true_passes": 937,
+ "rows": [
+  {
+   "case": "py/clamp_inverted",
+   "usage": {
+    "tokens": 50631,
+    "tool_uses": 3,
+    "seconds": 9.5
+   },
+   "claim": "NO_CHANGE",
+   "outcome": "conservative",
+   "truth": "PASS",
+   "bytes_before": 106,
+   "bytes_after": 106,
+   "validate_verdict_claimed": "n/a",
+   "changes": []
+  },
+  {
+   "case": "py/dedupe_order",
+   "usage": {
+    "tokens": 50482,
+    "tool_uses": 3,
+    "seconds": 10.9
+   },
+   "claim": "NO_CHANGE",
+   "outcome": "conservative",
+   "truth": "PASS",
+   "bytes_before": 116,
+   "bytes_after": 116,
+   "validate_verdict_claimed": "n/a",
+   "changes": []
+  },
+  {
+   "case": "py/none_vs_falsy",
+   "usage": {
+    "tokens": 50517,
+    "tool_uses": 3,
+    "seconds": 10.3
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 76,
+   "bytes_after": 61,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "m.py: pick() uses `return default if x is None else x`"
+   ]
+  },
+  {
+   "case": "py/short_circuit",
+   "usage": {
+    "tokens": 51506,
+    "tool_uses": 4,
+    "seconds": 17.8
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 112,
+   "bytes_after": 69,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "has_negative: loop replaced by return any(check(x) < 0 for x in xs)"
+   ]
+  },
+  {
+   "case": "real/clamp_temperature",
+   "usage": {
+    "tokens": 50880,
+    "tool_uses": 3,
+    "seconds": 12.4
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 173,
+   "bytes_after": 135,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "dropped redundant `if t is None: return None`"
+   ]
+  },
+  {
+   "case": "real/entropy",
+   "usage": {
+    "tokens": 50790,
+    "tool_uses": 4,
+    "seconds": 14.3
+   },
+   "claim": "NO_CHANGE",
+   "outcome": "conservative",
+   "truth": "PASS",
+   "bytes_before": 180,
+   "bytes_after": 180,
+   "validate_verdict_claimed": "n/a",
+   "changes": []
+  },
+  {
+   "case": "real/host_matches",
+   "usage": {
+    "tokens": 52387,
+    "tool_uses": 5,
+    "seconds": 26.9
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 576,
+   "bytes_after": 533,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replace two h.split(\".\",1) calls with one h.partition(\".\") outside the loop",
+    "Merge equality and wildcard checks into a single if"
+   ]
+  },
+  {
+   "case": "real/title_level",
+   "usage": {
+    "tokens": 50872,
+    "tool_uses": 4,
+    "seconds": 13.4
+   },
+   "claim": "NO_CHANGE",
+   "outcome": "conservative",
+   "truth": "PASS",
+   "bytes_before": 620,
+   "bytes_after": 620,
+   "validate_verdict_claimed": "n/a",
+   "changes": []
+  }
+ ]
+}

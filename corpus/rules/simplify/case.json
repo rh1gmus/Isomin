@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "simplify",
+  "expect": "applied"
+ },
+ "why": "a constant on the left of == is swapped to the right; equality on str/int/None gives the same result"
+}

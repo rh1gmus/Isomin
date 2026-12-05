@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "else-if",
+  "expect": "applied"
+ },
+ "why": "else: if ... is elif"
+}

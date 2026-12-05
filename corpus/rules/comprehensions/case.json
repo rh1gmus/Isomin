@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "comprehensions",
+  "expect": "applied"
+ },
+ "why": "list(sorted(x)) is sorted(x)"
+}

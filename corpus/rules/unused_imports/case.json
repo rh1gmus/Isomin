@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "unused-imports",
+  "expect": "applied"
+ },
+ "why": "an import nobody uses and that has no import-time effect is removed"
+}

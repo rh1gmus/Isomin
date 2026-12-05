@@ -12,11 +12,12 @@ snapshot, then retries the group file by file so one risky file does not cost th
 verdict is in the JSON. Exit 0 if the final cand validates PASS, 1 if not, 2 on a usage or tool error.
 
 Default groups are the ones that cannot change behavior in normal code. Opt-in groups (unused-imports, simplify,
-perf, comprehensions-unsafe) can: an unused import may run code at import time, `k in d.keys()` differs for non-dict
+perf, comprehensions-unsafe, typing-modern) can: an unused import may run code at import time, `k in d.keys()` differs for non-dict
 objects. A harness that does not exercise those would pass them, so they are off unless named. Fixes ruff marks unsafe are
 never applied, except in `comprehensions-unsafe`, which is opt-in and validated like every group (in current ruff nearly all
 C4 fixes are unsafe). Deliberately excluded: C417 (map -> comprehension changes laziness), C419 (any([..]) -> genexp changes
-what is evaluated), SIM103/SIM108-style rewrites (change returned types).
+what is evaluated), SIM103/SIM108-style rewrites (change returned types), and every rule whose fix ruff marks unsafe only
+because it may delete a comment (SIM102, SIM105, SIM110, SIM111). Every group has corpus evidence (corpus/rules/): run_corpus.py fails if one does not.
 """
 from __future__ import annotations
 
@@ -41,6 +42,15 @@ GROUPS = {
                        "object base, utf-8 header, __future__, open mode, str('x'), .format -> f-string, extra parens"),
     "comprehensions": ("C413", True, "Low", "list(sorted(x)) -> sorted(x)"),
     "pie": ("PIE790,PIE794,PIE800,PIE810", True, "Low", "pass in a non-empty body, duplicate class field, spread, startswith tuple"),
+    "returns": ("RET501,RET505,RET506,RET507,RET508", True, "Low",
+                "return None -> return; drop else after return/raise/continue/break (same control flow, fewer lines)"),
+    "fstring-clean": ("F541,RUF010", True, "Low", "f-string without placeholders -> plain string; f'{str(x)}' -> f'{x!s}'"),
+    "pie-more": ("PIE804,PIE808", True, "Low", "f(**{'a': 1}) -> f(a=1), range(0, n) -> range(n)"),
+    "else-if": ("PLR5501", True, "Low", "else: if ... -> elif"),
+    "pyupgrade-aliases": ("UP011,UP019,UP020,UP024,UP025", True, "Low",
+                          "lru_cache() -> lru_cache, typing.Text -> str, io.open -> open, IOError/EnvironmentError -> OSError, u'' prefix"),
+    "typing-modern": ("UP006,UP007,UP045", False, "Med",
+                      "List[int] -> list[int], Union[a, b] -> a | b, Optional[x] -> x | None (annotations differ at runtime: get_type_hints, pydantic, FastAPI)"),
     "unused-imports": ("F401", False, "Med", "unused imports (an import can run code)"),
     "simplify": ("SIM118,SIM300", False, "Med", "k in d.keys(), yoda conditions (custom __eq__ / .keys)"),
     "comprehensions-unsafe": ("C400,C401,C402,C403,C404,C405,C406,C408,C409,C410,C411,C414,C416,C418", False, "Med",

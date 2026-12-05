@@ -28,6 +28,9 @@ import time
 from pathlib import Path
 
 SC = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SC))
+from autofix import GROUPS  # noqa: E402
+
 CORPUS = Path("/work") if Path("/work/py").is_dir() else Path(__file__).resolve().parent
 
 
@@ -45,7 +48,8 @@ def phase_gate(tmp: Path) -> dict:
     out = tmp / "gate.json"
     sh([sys.executable, str(SC / "corpus" / "run_corpus.py"), "--out", str(out)], cwd=str(CORPUS))
     d = load(out)
-    return {k: d[k] for k in ("cases", "candidates", "ok", "false_pass", "false_fail", "combined_false_pass", "validate_missed_diffcheck_caught")} | {
+    return {k: d[k] for k in ("cases", "candidates", "ok", "false_pass", "false_fail", "combined_false_pass", "validate_missed_diffcheck_caught",
+                              "rule_cases", "uncovered_groups")} | {
         "wall_s": round(time.perf_counter() - t0, 1), "problems": [r for r in d["rows"] if not r["ok"]]}
 
 
@@ -97,7 +101,7 @@ def main() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     res["wall_s"] = round(time.perf_counter() - t0, 1)
     g, b, f = res["gate"], res["blind"], res["autofix"]
-    res["pass"] = bool(g["false_pass"] == 0 and g["combined_false_pass"] == 0 and g["false_fail"] == 0 and not g["problems"] and f["verdict_pass"] == f["cases"])
+    res["pass"] = bool(g["false_pass"] == 0 and g["combined_false_pass"] == 0 and g["false_fail"] == 0 and not g["problems"] and not g["uncovered_groups"] and f["verdict_pass"] == f["cases"])
     res["not_evaluated"] = ["the skill's own judgement (change selection, harness writing, reading results, verdict wording)",
                             "size and runtime reduction of rewrites authored by Claude (autofix only here)",
                             "AI cost and wall time of a skill run (no Claude calls were made)",
@@ -119,6 +123,8 @@ Tool-level scorecard over `corpus/`. No Claude calls. Reproduce: `docker/isomin-
 | Weak-harness traps validate missed, diffcheck caught | {g['validate_missed_diffcheck_caught']} |
 | Blind scaffolded harness: traps caught (generated from orig alone, private functions included) | {b['blind_caught']} of {b['traps_tested']} ({round(100 * b['blind_caught'] / max(b['traps_tested'], 1))}%); cases not scaffolded: {', '.join(b['not_scaffolded']) or 'none'} |
 | Blind scaffolded harness: good candidates failed | {b['blind_good_false_fail']} |
+| Autofix groups with corpus evidence | {len(GROUPS) - len(g['uncovered_groups'])} of {len(GROUPS)} |
+| Autofix rule cases: safe patterns applied / traps held | {g['rule_cases']['applied_ok']} / {g['rule_cases']['held_ok']} (of {g['rule_cases']['total']}) |
 | autofix ended PASS | {f['verdict_pass']} of {f['cases']} cases |
 | autofix changed code / bytes saved | {f['cases_changed']} cases / {f['bytes_saved_total']} bytes |
 | Wall time (gate / blind / autofix / total) | {g['wall_s']}s / {b['wall_s']}s / {f['wall_s']}s / {res['wall_s']}s |

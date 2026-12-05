@@ -9,12 +9,14 @@ Each case (`py/<case>/`): `orig/`, `good/` (equivalent, must PASS), one or more 
 Run (needs a runner image with pytest): `docker/isomin-docker isomin-runner:latest "$PWD/corpus" corpus/run_corpus.py`
 Reports `false_pass` (a trap got PASS: the dangerous one) and `false_fail`. Exit 0 only if both are 0.
 
-Current: 38 Python cases (12 synthetic in `py/`, 20 real functions in `real/`, 6 weak-harness in `weak/`), 118 candidates: 0 false PASS, 0 false FAIL, 0 combined false PASS (full scorecard: EVAL.md). Traps covered: mutable default args, int vs true division, lazy
+Current: 55 Python cases (12 synthetic in `py/`, 20 real functions in `real/`, 6 weak-harness in `weak/`, 17 autofix rule cases in `rules/`), 135 candidates: 0 false PASS, 0 false FAIL, 0 combined false PASS (full scorecard: EVAL.md). Traps covered: mutable default args, int vs true division, lazy
 generator vs list, order-preserving dedupe, error message text, `or` vs `is None`, banker's rounding,
 Unicode digits, side-effect order, input mutation, short-circuit evaluation, inverted clamp bounds,
 renamed parameters, unhashable items.
 
 `real/` cases hold the function verbatim as `orig/` (source in `case.json`), an equivalent rewrite, and plausible wrong ones (cron short-circuit, Holm tie order, `-0.0` entropy, HTML entity order, ...).
+
+`rules/` cases prove an autofix group (`autofix.py --groups G`, no candidates): `case.json` `{"rule": {"group": G, "expect": "applied"|"held"}}`. "applied" means the group fires on a safe pattern and the final tree validates PASS; "held" means a trap the hand-written harness catches, so the group is reverted (or ruff leaves it alone). A trap whose group got applied is a false PASS. Every group in `autofix.GROUPS` must have a case or the run fails. Traps so far: a function reporting its own line number (`returns`), an import with an import-time side effect (`unused-imports`), runtime annotation introspection (`typing-modern`), and a loop that mutates the list it iterates (`perf`, which ruff leaves alone under safe fixes).
 
 `weak/` cases have a harness that misses the trap on purpose (so `validate.py` PASSes the bad candidate: a documented miss) and a `driver.py`.
 Result: validate missed all 6 traps, `diffcheck.py` caught all 6, `mutants.py` flagged the weak harness for 4 of 6 (survivors on the good

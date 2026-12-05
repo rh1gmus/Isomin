@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "perf",
+  "expect": "held"
+ },
+ "why": "a loop that mutates the list it iterates over must keep its list() copy; ruff does not rewrite it under safe fixes, so the group changes nothing"
+}

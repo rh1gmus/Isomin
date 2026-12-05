@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-22D3EE?style=flat-square&labelColor=0B0F14">
   <img alt="Status v0.1" src="https://img.shields.io/badge/status-v0.1-C084FC?style=flat-square&labelColor=0B0F14">
-  <img alt="False PASS on corpus: 0" src="https://img.shields.io/badge/false%20PASS-0%20of%20118-39FF88?style=flat-square&labelColor=0B0F14">
+  <img alt="False PASS on corpus: 0" src="https://img.shields.io/badge/false%20PASS-0%20of%20135-39FF88?style=flat-square&labelColor=0B0F14">
   <img alt="Runtime dependencies: stdlib" src="https://img.shields.io/badge/deps-stdlib%20only-F5A524?style=flat-square&labelColor=0B0F14">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2EA043?style=flat-square&labelColor=0B0F14">
 </p>
@@ -50,11 +50,12 @@ Results from the known-answer corpus ([`corpus/EVAL.md`](corpus/EVAL.md), Python
 
 | Measure | Result |
 |---|---|
-| Cases / candidate rewrites | 38 / 118 |
+| Cases / candidate rewrites | 55 / 135 |
 | **False PASS** (a behavior-changing rewrite got `PASS`) | **0** |
 | False FAIL (an equivalent rewrite was rejected) | 0 |
 | Weak-harness traps that `validate` missed and `diffcheck` caught | 6 of 6 |
 | Traps caught by a **blind** scaffolded harness (no knowledge of the trap) | 43 of 73 (59%) |
+| Autofix rule groups with corpus evidence (safe pattern applied, or trap held) | 14 of 14 |
 
 The corpus mixes 12 synthetic traps, 20 real-world functions taken verbatim, and 6 cases where the harness is deliberately too weak. Each case has an original, an equivalent rewrite that must pass, and plausible-looking wrong rewrites that must fail.
 

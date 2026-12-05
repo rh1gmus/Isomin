@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "comprehensions-unsafe",
+  "expect": "applied"
+ },
+ "why": "list(genexp) -> list(x), dict(a=1) -> {'a': 1}, set([..]) -> {..}: ruff marks these unsafe, so only the harness decides"
+}

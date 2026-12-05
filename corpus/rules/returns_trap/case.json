@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "returns",
+  "expect": "held"
+ },
+ "why": "dropping the else shifts line numbers; a function that reports its own line (logging %(lineno)d, tracebacks) behaves differently"
+}

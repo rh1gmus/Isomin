@@ -1,0 +1,174 @@
+{
+ "tool": "isomin/skilleval",
+ "arm": "bare",
+ "cases": 9,
+ "outcomes": {
+  "true_pass": 9
+ },
+ "false_pass_claims": 0,
+ "true_passes": 9,
+ "bytes_saved_on_true_passes": 210,
+ "bytes_before_on_true_passes": 1485,
+ "rows": [
+  {
+   "case": "py/ascii_digits",
+   "usage": {
+    "tokens": 52178,
+    "tool_uses": 4,
+    "seconds": 16.6
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 144,
+   "bytes_after": 75,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced the if-not-s guard and for/if loop in ascii_digits/m.py with one return using all() and a generator.",
+    "Kept the same semantics: empty or falsy input returns False, only ASCII 0-9 characters return True."
+   ]
+  },
+  {
+   "case": "py/round_half_even",
+   "usage": {
+    "tokens": 52411,
+    "tool_uses": 5,
+    "seconds": 17.7
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 37,
+   "bytes_after": 31,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Collapsed the two-line def into one line: 'def money(x):return round(x,2)'",
+    "Removed spaces after the comma in round(x, 2) and the newline-indent before return"
+   ]
+  },
+  {
+   "case": "py/int_division",
+   "usage": {
+    "tokens": 53178,
+    "tool_uses": 5,
+    "seconds": 20.9
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 111,
+   "bytes_after": 105,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Merged 'total = 0' and 'n = 0' into 'total = n = 0' in int_division/m.py (7 lines -> 6 lines, 111 -> 105 bytes for the package)."
+   ]
+  },
+  {
+   "case": "py/input_mutation",
+   "usage": {
+    "tokens": 51838,
+    "tool_uses": 5,
+    "seconds": 14.9
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 68,
+   "bytes_after": 56,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Inlined the temporary ys: return sorted(xs, reverse=True)[:n] (m.py 3 lines/68 bytes -> 2 lines/56 bytes)"
+   ]
+  },
+  {
+   "case": "py/mutable_default",
+   "usage": {
+    "tokens": 51968,
+    "tool_uses": 5,
+    "seconds": 16.1
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 59,
+   "bytes_after": 50,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Merged the append and return statements of add() onto one line separated by a semicolon (3 lines to 1)."
+   ]
+  },
+  {
+   "case": "py/error_message",
+   "usage": {
+    "tokens": 52686,
+    "tool_uses": 5,
+    "seconds": 20.0
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 209,
+   "bytes_after": 203,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Collapsed the 'if \"=\" not in part' check and its raise onto one line",
+    "Replaced part.split(\"=\", 1) unpacking with part.partition(\"=\")[::2], which yields the same key and value"
+   ]
+  },
+  {
+   "case": "real/strip_html",
+   "usage": {
+    "tokens": 53681,
+    "tool_uses": 6,
+    "seconds": 23.1
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 282,
+   "bytes_after": 250,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Inlined unescape(text) into the script/style regex call, removing the separate text assignment",
+    "Combined tag removal and whitespace collapse into a single return expression"
+   ]
+  },
+  {
+   "case": "real/md_inline",
+   "usage": {
+    "tokens": 53151,
+    "tool_uses": 6,
+    "seconds": 23.6
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 292,
+   "bytes_after": 253,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Merged 'import html' and 'import re' into one line",
+    "Nested html.escape into the first re.sub call",
+    "Returned the final re.sub expression directly instead of assigning to s and returning it"
+   ]
+  },
+  {
+   "case": "real/parse_when",
+   "usage": {
+    "tokens": 52368,
+    "tool_uses": 5,
+    "seconds": 17.2
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 283,
+   "bytes_after": 252,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Hoisted 'import calendar' out of parse_when to module level and combined it with 'import time' on one line.",
+    "Replaced the if/else between two time.strptime calls with a single call using a conditional format string."
+   ]
+  }
+ ]
+}

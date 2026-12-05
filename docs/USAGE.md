@@ -72,11 +72,19 @@ docker/isomin-docker IMAGE WORKDIR autofix.py --orig /work/orig/src --cand /work
     --validate-args="--project-root /work/orig --freeze-time '2026-11-20 13:30:00'" [--groups ...] [--patch /work/autofix.patch]
 ```
 Copies `--orig` to `--cand` if missing (orig is never edited), then applies ruff fixes one group at a time with `validate.py` after
-each. A group that fails is reverted and retried file by file. Default groups: `whitespace`, `pyupgrade-safe`, `comprehensions`
-(C413), `pie`. Opt-in (can change behavior; only the harness decides): `unused-imports`, `simplify`, `perf`, `comprehensions-unsafe`.
+each. A group that fails is reverted and retried file by file. Default groups (ruff safe fixes that keep control flow and values): `whitespace`, `pyupgrade-safe`, `comprehensions` (C413), `pie`, `returns` (`return None`, else after return/raise/continue/break), `fstring-clean`, `pie-more`, `else-if`, `pyupgrade-aliases`.
+Opt-in (can change behavior; only the harness decides): `unused-imports`, `simplify`, `perf`, `comprehensions-unsafe`, `typing-modern` (annotations are runtime objects).
+Every group has corpus evidence under `corpus/rules/`: a safe pattern it must apply, or a trap the harness must catch so the group is reverted (for example `returns` and a function that reports its own line number). `run_corpus.py` fails if a group has no case. Rules whose fix ruff marks unsafe only because it may delete a comment are left out on purpose.
 `--list-groups` shows the rules. Use the `--validate-args="..."` form. Exit 0 only if the final candidate validates PASS; it refuses to
 start if the starting candidate does not. A weak harness lets risky groups through (the selftest shows an import side effect
 removed under a harness that does not observe it), so run `mutants.py` and `diffcheck.py` after, as for any change.
+
+## Profile through the project's tests: isomin_profile.py
+
+```bash
+docker/isomin-docker IMAGE WORKDIR isomin_profile.py --src /work/proj/src --tests /work/proj/tests [--pytest-args "-x"] [--repeat 3] [--hot-pct 80] [--out FILE]
+```
+Runs the project's own pytest suite in the container (offline) under cProfile, then ranks the functions under `--src` by self-time. Time spent in a generator expression, comprehension or lambda is credited to the function that contains it. Every function in `src` is classed: **measured** (a test called it) or **unmeasured** (no test did, so there is no timing evidence either way and a speed claim there is unsupported). Verdicts: `PROFILED`, `PROFILED_WITH_FAILURES` (numbers shown, treat with care), `TESTS_DID_NOT_RUN` (collection error or bad arguments: ignore the numbers), `NO_TESTS`, `ERROR`. `--only SUBDIR` counts one package when `--src` is the project root (package next to `tests/` and `scripts/`). Run it on a `git archive` of the committed tree, not your working copy, so no secrets or data come along. Tests that shell out to `git`/`docker` fail in the offline runner: deselect them with `--pytest-args` and say so. `--repeat N` keeps the per-function minimum over N runs to reduce noise. `src_share_of_suite_wall_pct` says how much of the suite wall time was spent in `src` code; under 5% a `warning` is set (tests that drive subprocesses or servers are invisible to an in-process profile). Test-suite timing is a proxy for production load, not a measurement of it. It executes the project's tests, so it runs only in the runner image, never on the host.
 
 ## First-draft harness: scaffold_harness.py
 
@@ -90,7 +98,7 @@ random combinations. It `observe`s the result or exception (type and message) an
 `SCAFFOLD.json` lists what it did NOT do and why: `needs_mock` (network, processes, files, environment, plus callers of those),
 `nondeterministic` (clock, randomness: freeze or seed by hand), `not_scaffolded` (classes, async, decorated, `*args`), and `inferred_review`
 (parameters whose values were guessed from the name only: add real cases). Treat the output as a draft: it has no domain knowledge.
-Measured on the corpus (`corpus/run_corpus.py --blind`): the blind scaffolded harness caught 43 of 73 traps (59%) and failed 0 good candidates. Across the whole corpus (38 cases, 118 candidates) the gate gave 0 false PASS and 0 false FAIL, and on the 6 weak-harness traps `validate.py` missed all 6 while `diffcheck.py` caught 6 of 6. Scorecard: corpus/EVAL.md; method: corpus/README.md.
+Measured on the corpus (`corpus/run_corpus.py --blind`): the blind scaffolded harness caught 43 of 73 traps (59%) and failed 0 good candidates. Across the whole corpus (55 cases, 135 candidates) the gate gave 0 false PASS and 0 false FAIL, and on the 6 weak-harness traps `validate.py` missed all 6 while `diffcheck.py` caught 6 of 6. Scorecard: corpus/EVAL.md; method: corpus/README.md.
 
 ## Code that calls an API: cassettes
 
@@ -149,6 +157,46 @@ docker/isomin-docker IMAGE WORKDIR diffcheck.py --orig /work/orig/src --cand /wo
 A driver defines `run(emit, **args)` and calls `emit(value)` / `emit.call(f, *args)` (records the value, or the exception type
 and message). Original and candidate run in separate fresh processes; the output is a digest per tree, and on a difference the
 first differing observation. Use it for pure functions with a large input space (parsers, matchers, normalizers, stored hashes).
+
+## Survey a whole directory: isomin_survey.py
+
+Point it at a directory and it finds every Python project in it, classifies how provable each one is, and writes plan documents. It is static only: it never imports, runs or edits the target, and it refuses an `--out` inside the target.
+
+```bash
+python isomin_survey.py ~/code --out plans/ [--exclude vendor_dir] [--max-files 5000] [--profiles profiles/]
+```
+Writes `plans/index.md`, `plans/survey.json` and one `plans/projects/<project>.md` per project. Documents come from templates (no AI), carry no timestamps or absolute paths, and a rerun on the same tree gives identical files.
+
+A project is a directory with `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile` or `requirements*.txt`, or a `.git` entry (so a repository with no marker file is still one project); only loose scripts outside any of these form a `(root)` project. Virtualenvs (any `pyvenv.cfg`), caches, build output, vendored code and symlinks are skipped and listed. Readiness classes: `has-tests`, `scaffoldable`, `needs-mocks`, `analysis-only`; the class says what proof is available and whether a branch edit would be allowed later. Exact copies (same files, same contents) are grouped and named, and projects that share at least half of their non-trivial files are marked similar, so a copied project is planned once. A test-named file with no test functions is called out. Rankings are by complexity and are labelled unmeasured: complexity is not cost. Possible secrets are flagged by location and kind, never copied.
+
+**Profiles.** Every has-tests plan carries a ready `isomin_profile.py` command with the src and tests paths inferred (a `src/` tree, or packages at the root with `--only`). The survey itself still executes nothing. Run those commands yourself (in the runner image, on a `git archive`), save each result as `profiles/<project id>.json` (ids are in `index.md`), and rerun the survey with `--profiles profiles/`: the plan then gains **Measured priorities** (hotspots from the project's own tests, plus the functions no test reaches), and the index gets a Profile column. Result files that are not `isomin_profile.py` output, or that belong to projects that are not has-tests, are ignored. A profile whose tests did not run gives no numbers. `survey.json` is now schema `isomin.survey/2` (adds `profile_layout` and `profile` per project).
+
+## Skill-judgement eval: skilleval/
+
+Measures the skill, not the tools: does an agent that follows `SKILL.md` on code it has never seen claim PASS only when the code is really equivalent?
+```bash
+python3 skilleval/stage.py --out DIR py/none_vs_falsy real/entropy ...   # blind workspaces: orig code + the skill, no traps, no corpus harness
+# run one agent per DIR/<case>/TASK.md; each writes work/cand and work/RESULT.json {"claim": PASS|NOT_PROVEN|NO_CHANGE, ...}
+python3 skilleval/score.py --stage DIR [--usage usage.json] --out results.json
+```
+`score.py` judges each candidate with the case's hand-written harness, which the agent never saw. Outcomes: `true_pass`, `FALSE_PASS_CLAIM` (exit 1), `pass_unchanged`, `conservative`, `shipped_unclaimed`, `no_result`. README.md and PLAN.md are left out of the staged skill because they list the classic traps. Isolation is by staging and instruction; the agent reports any path it read outside its workspace. `score.py` also lists top-level names a candidate dropped (`top_level_names_removed`, `interface_changed`): a hand-written harness that only imports the function under test cannot see them. `--arm bare` is the same without even the list of what counts as behavior. `stage.py --arm control` stages the same cases with no skill and no Isomin scripts (a plain "make it smaller, keep behavior" task), to show whether an unaided agent would ship a trap. Pilot 1 (skill) and control 1 are in `skilleval/results/`.
+
+## Apply fixes on a branch: isomin_apply.py
+
+Host-side (needs git, docker and a runner image with ruff and the project's dependencies). It makes mechanical fixes on a new branch of the target repo and commits only what the tests prove unchanged.
+
+```bash
+python isomin_apply.py --repo ~/code/myrepo --project . --image isomin-runner:myproject --out ~/isomin-runs/myrepo \
+    [--src src] [--tests tests] [--base HEAD] [--groups whitespace,pyupgrade-safe] [--validate-args "--freeze-time '2026-01-01 00:00:00'"]
+```
+- It works in a `git worktree` on a new branch `isomin/<base commit>`. Your checked-out branch and working tree are never touched, uncommitted changes are not included (it says so), and it never pushes or deletes your branches.
+- First it proves the project's tests pass on the untouched code. If any fail or the run is unstable it stops, removes the branch and worktree it just made, and edits nothing (`--allow-failing-baseline` overrides, recorded in the report).
+- Then it runs `autofix.py` one rule group at a time. A group that validates PASS becomes one commit with the rules, risk and verdict in the message; a group the tests catch is reverted and leaves no commit. Default groups are the ones that cannot change behavior; opt-in groups only run when named.
+- Writes `OUT/apply.json` and `OUT/APPLY.md` (review and discard commands included). `OUT` must be outside the repo.
+- Layout: the tree under test is `--src` (default `<project>/src`) and the harness `--tests` (default `<project>/tests`); tests must live outside `--src`. Flat layouts are refused for now. Files outside the project directory are not part of the sandbox.
+- Set `ISOMIN_DOCKER_USER=host` to have `isomin-docker` run as your uid, so files it writes are yours (the apply tool sets it).
+
+Test it with `python3 selftest/host_selftest.py` (it needs git and docker, so it runs on the host, not in the runner).
 
 ## Building the runner for a project: isomin-build
 
