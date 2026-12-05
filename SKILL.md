@@ -20,6 +20,7 @@ Binding rules: `PLAN.md` Part A. Tool usage and pitfalls: `docs/USAGE.md`. This 
 5. Never print secrets. Flag their location and type.
 
 ## Setup
+**Paths.** Every script and doc named here lives in this skill's directory (the one holding this SKILL.md), not in the project being worked on. Run them by absolute path, e.g. `SK=<skill dir>; $SK/docker/isomin-docker ...`, with the project's files as WORKDIR.
 `pytest`, `ruff` and `libfaketime` are not on the host. Build a runner once: `docker/isomin-build IMAGE pyproject.toml`, then run every script as
 `docker/isomin-docker IMAGE WORKDIR <script>.py ...` (no network; WORKDIR is `/work`). Keep orig, cand and the harness in WORKDIR, harness outside both trees.
 
