@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "pie-more",
+  "expect": "applied"
+ },
+ "why": "f(**{'a': 1}) is f(a=1) and range(0, n) is range(n)"
+}

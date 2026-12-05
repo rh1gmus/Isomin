@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "fstring-clean",
+  "expect": "applied"
+ },
+ "why": "f-strings with no placeholders (including escaped braces) and explicit str()/repr()/ascii() conversions"
+}

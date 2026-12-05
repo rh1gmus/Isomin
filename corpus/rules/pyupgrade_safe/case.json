@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "pyupgrade-safe",
+  "expect": "applied"
+ },
+ "why": "object base class, str('lit'), .format -> f-string and a redundant __future__ import are no-ops in Python 3"
+}

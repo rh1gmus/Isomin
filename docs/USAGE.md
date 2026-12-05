@@ -72,8 +72,9 @@ docker/isomin-docker IMAGE WORKDIR autofix.py --orig /work/orig/src --cand /work
     --validate-args="--project-root /work/orig --freeze-time '2026-11-20 13:30:00'" [--groups ...] [--patch /work/autofix.patch]
 ```
 Copies `--orig` to `--cand` if missing (orig is never edited), then applies ruff fixes one group at a time with `validate.py` after
-each. A group that fails is reverted and retried file by file. Default groups: `whitespace`, `pyupgrade-safe`, `comprehensions`
-(C413), `pie`. Opt-in (can change behavior; only the harness decides): `unused-imports`, `simplify`, `perf`, `comprehensions-unsafe`.
+each. A group that fails is reverted and retried file by file. Default groups (ruff safe fixes that keep control flow and values): `whitespace`, `pyupgrade-safe`, `comprehensions` (C413), `pie`, `returns` (`return None`, else after return/raise/continue/break), `fstring-clean`, `pie-more`, `else-if`, `pyupgrade-aliases`.
+Opt-in (can change behavior; only the harness decides): `unused-imports`, `simplify`, `perf`, `comprehensions-unsafe`, `typing-modern` (annotations are runtime objects).
+Every group has corpus evidence under `corpus/rules/`: a safe pattern it must apply, or a trap the harness must catch so the group is reverted (for example `returns` and a function that reports its own line number). `run_corpus.py` fails if a group has no case. Rules whose fix ruff marks unsafe only because it may delete a comment are left out on purpose.
 `--list-groups` shows the rules. Use the `--validate-args="..."` form. Exit 0 only if the final candidate validates PASS; it refuses to
 start if the starting candidate does not. A weak harness lets risky groups through (the selftest shows an import side effect
 removed under a harness that does not observe it), so run `mutants.py` and `diffcheck.py` after, as for any change.
@@ -90,7 +91,7 @@ random combinations. It `observe`s the result or exception (type and message) an
 `SCAFFOLD.json` lists what it did NOT do and why: `needs_mock` (network, processes, files, environment, plus callers of those),
 `nondeterministic` (clock, randomness: freeze or seed by hand), `not_scaffolded` (classes, async, decorated, `*args`), and `inferred_review`
 (parameters whose values were guessed from the name only: add real cases). Treat the output as a draft: it has no domain knowledge.
-Measured on the corpus (`corpus/run_corpus.py --blind`): the blind scaffolded harness caught 43 of 73 traps (59%) and failed 0 good candidates. Across the whole corpus (38 cases, 118 candidates) the gate gave 0 false PASS and 0 false FAIL, and on the 6 weak-harness traps `validate.py` missed all 6 while `diffcheck.py` caught 6 of 6. Scorecard: corpus/EVAL.md; method: corpus/README.md.
+Measured on the corpus (`corpus/run_corpus.py --blind`): the blind scaffolded harness caught 43 of 73 traps (59%) and failed 0 good candidates. Across the whole corpus (55 cases, 135 candidates) the gate gave 0 false PASS and 0 false FAIL, and on the 6 weak-harness traps `validate.py` missed all 6 while `diffcheck.py` caught 6 of 6. Scorecard: corpus/EVAL.md; method: corpus/README.md.
 
 ## Code that calls an API: cassettes
 

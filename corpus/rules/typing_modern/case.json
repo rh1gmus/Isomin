@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "typing-modern",
+  "expect": "applied"
+ },
+ "why": "List[int], Optional[int] and Union[int, str] annotations become list[int], int | None and int | str; ordinary calls are unaffected"
+}

@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "whitespace",
+  "expect": "applied"
+ },
+ "why": "trailing whitespace in code is removed; whitespace inside a multi-line string literal is data and must stay"
+}

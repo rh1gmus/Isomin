@@ -1,0 +1,7 @@
+{
+ "rule": {
+  "group": "pyupgrade-aliases",
+  "expect": "applied"
+ },
+ "why": "functools.lru_cache(), typing.Text, io.open, IOError/EnvironmentError and u'' literals are aliases or no-ops in Python 3"
+}
