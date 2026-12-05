@@ -3,7 +3,7 @@
 
 Run in the runner image (offline; it EXECUTES the project's tests, so never run it on the host):
   docker/isomin-docker IMAGE WORKDIR isomin_profile.py --src /work/proj/src --tests /work/proj/tests
-      [--project-root /work/proj] [--pytest-args "-x -q"] [--hot-pct 80] [--repeat 1] [--out FILE]
+      [--project-root /work/proj] [--only app] [--pytest-args "-x -q"] [--hot-pct 80] [--repeat 1] [--out FILE]
 
 How it works: pytest runs in-process under cProfile with --src on sys.path. Self-time is summed per function, then per file,
 for functions that live under --src (test code and libraries are left out). Then the src tree is read with ast and every
@@ -14,7 +14,7 @@ A hotspot is a measured function in the top --hot-pct of src self-time. Unmeasur
 claim there has no evidence, and the validate harness would have to cover it first. Timing from a test suite is a proxy for
 production load, not a measurement of it; the report says so.
 Verdicts: PROFILED (tests passed), PROFILED_WITH_FAILURES (some tests failed; numbers still shown, treat with care),
-NO_TESTS (pytest collected nothing), ERROR. Prints compact JSON; --out also writes it.
+TESTS_DID_NOT_RUN (collection error or bad arguments: the numbers mean nothing), NO_TESTS (pytest collected nothing), ERROR. Prints compact JSON; --out also writes it.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ print("ISOMIN_PROFILE " + json.dumps({"rc": rc, "wall_s": wall}))
 '''
 
 
-def src_functions(src: Path) -> list[dict]:
+def src_functions(src: Path, only: list[str] | None = None) -> list[dict]:
     """Every function/method defined under src: file (relative), name, first line (the cProfile key)."""
     rows = []
     for p in sorted(src.rglob("*.py")):
@@ -62,6 +62,8 @@ def src_functions(src: Path) -> list[dict]:
         except SyntaxError:
             continue
         rel = p.relative_to(src).as_posix()
+        if only and not any(rel == o or rel.startswith(o.rstrip("/") + "/") for o in only):
+            continue
         for n in ast.walk(tree):
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 first = min([n.lineno] + [d.lineno for d in n.decorator_list])
@@ -99,6 +101,8 @@ def main() -> int:
     ap.add_argument("--src", required=True)
     ap.add_argument("--tests", required=True)
     ap.add_argument("--project-root")
+    ap.add_argument("--only", action="append", metavar="SUBDIR",
+                    help="count only this subdirectory of --src (repeatable); for projects whose package sits at the root next to tests and scripts (--src is then the project root)")
     ap.add_argument("--pytest-args", default="")
     ap.add_argument("--hot-pct", type=float, default=80.0)
     ap.add_argument("--repeat", type=int, default=1, help="run the suite N times and keep the per-function minimum self-time")
@@ -128,11 +132,13 @@ def main() -> int:
                 rel = fp.relative_to(src).as_posix()
             except Exception:
                 continue
+            if a.only and not any(rel == o or rel.startswith(o.rstrip("/") + "/") for o in a.only):
+                continue
             cur = by_key.get((rel, line, func))
             if cur is None or tt < cur["tottime_s"]:
                 by_key[(rel, line, func)] = {"file": rel, "line": line, "func": func, "ncalls": nc,
                                              "tottime_s": tt, "cumtime_s": ct}
-    defs = src_functions(src)
+    defs = src_functions(src, a.only)
     spans: dict[str, list[dict]] = {}
     for d in defs:
         spans.setdefault(d["file"], []).append(d)
@@ -177,7 +183,7 @@ def main() -> int:
 
     meta, tail = runs[0]["meta"], runs[0]["tail"]
     rc = meta["rc"]
-    verdict = "PROFILED" if rc == 0 else "NO_TESTS" if rc == 5 else "PROFILED_WITH_FAILURES"
+    verdict = {0: "PROFILED", 1: "PROFILED_WITH_FAILURES", 5: "NO_TESTS"}.get(rc, "TESTS_DID_NOT_RUN")  # 2 interrupted/collection error, 3 internal, 4 usage
     walls = [round(r["meta"]["wall_s"], 3) for r in runs]
     out = {
         "tool": "isomin/profile", "verdict": verdict, "pytest_rc": rc, "runs": len(runs), "suite_wall_s": walls,
@@ -194,7 +200,7 @@ def main() -> int:
     if a.out:
         Path(a.out).write_text(js)
     print(js)
-    return 0 if verdict in ("PROFILED", "PROFILED_WITH_FAILURES") else 1
+    return 0 if verdict in ("PROFILED", "PROFILED_WITH_FAILURES") else 1  # TESTS_DID_NOT_RUN, NO_TESTS: 1
 
 
 if __name__ == "__main__":
