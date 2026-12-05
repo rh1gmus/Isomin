@@ -1,0 +1,7 @@
+{
+ "trap": "a public module constant is part of the interface: inlining it makes a harness that only imports the function pass while importers of the constant break",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}
