@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import ast
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -45,6 +46,8 @@ REQ_RX = re.compile(r"^requirements.*\.txt$")
 TOOLING_DIRS = SKIP_DIRS | {"site-packages", ".eggs", ".nox", "htmlcov", ".cache", ".idea", ".vscode"}
 VENDOR_DIRS = {"vendor", "third_party", "thirdparty", "_vendor"}
 HIGH_CC = 15
+SIMILAR_MIN_BYTES = 200   # smaller files (empty __init__.py, tiny stubs) say nothing about similarity
+SIMILAR_PCT = 50          # share of distinct non-trivial files two projects have in common
 TOP_N = 10
 CLASS_HELP = {
     "has-tests": "the project has its own tests; they can serve as the equivalence harness",
@@ -221,6 +224,13 @@ def analyze(root: Path, owner: str, files: list[Path], used_slugs: set[str]) -> 
     risks = scan_risks(src, root=pdir) if src else {"side_effects": {}, "needs_mocks": False, "nondeterminism": [],
                                                     "concurrency": [], "secrets_flagged": []}
     cls, reasons = classify(totals, tests, risks)
+    if tst and not tests:
+        reasons.append(f"{len(tst)} test-named file(s) contain no test functions (scripts or fixtures?), so they cannot serve as a harness")
+    hashes = []
+    for f in files:
+        b = f.read_bytes()
+        hashes.append((rel(f), hashlib.sha256(b).hexdigest(), len(b)))
+    content_hash = hashlib.sha256("\n".join(f"{r}:{h}" for r, h, _ in sorted(hashes)).encode()).hexdigest()[:16]
     per_file, funcs = [], []
     for path, m in agg["per_file"].items():
         r = rel(Path(path))
@@ -241,10 +251,41 @@ def analyze(root: Path, owner: str, files: list[Path], used_slugs: set[str]) -> 
     test_dirs = sorted({Path(rel(f)).parent.as_posix() for f in tst})
     return {"id": slug, "path": owner, "name": "(root)" if owner == "." else owner,
             "files": {"source": len(src), "tests": len(tst)}, "test_functions": tests, "test_dirs": test_dirs[:10],
+            "content_hash": content_hash, "duplicates": {"exact_of": None, "same_as": [], "similar": []},
+            "_file_hashes": hashes,
             "totals": totals, "risks": risks, "deps": read_deps(pdir),
             "class": cls, "class_reasons": reasons, "branch_edits": EDITS[cls], "mode": mode,
             "priority_files": per_file[:TOP_N], "priority_functions": funcs[:TOP_N],
             "high_complexity": sum(1 for x in funcs if x["cc"] >= HIGH_CC)}
+
+
+def find_duplicates(projects: list[dict]) -> list[list[str]]:
+    """Mark exact copies (same relative paths and contents) and similar projects (share many non-trivial files)."""
+    by_hash: dict[str, list[dict]] = {}
+    for p in projects:
+        by_hash.setdefault(p["content_hash"], []).append(p)
+    groups, exact_pairs = [], set()
+    for ps in by_hash.values():
+        if len(ps) > 1:
+            ids = sorted(q["id"] for q in ps)
+            groups.append(ids)
+            exact_pairs.update(frozenset((a, b)) for a in ids for b in ids if a != b)
+            for q in ps:
+                q["duplicates"]["exact_of"] = ids[0] if q["id"] != ids[0] else None
+                q["duplicates"]["same_as"] = [i for i in ids if i != q["id"]]
+    sets = {p["id"]: {h for _, h, sz in p["_file_hashes"] if sz >= SIMILAR_MIN_BYTES} for p in projects}
+    for i, a in enumerate(projects):
+        for b in projects[i + 1:]:
+            A, B = sets[a["id"]], sets[b["id"]]
+            if frozenset((a["id"], b["id"])) in exact_pairs or not A or not B or not (A & B):
+                continue
+            pct = round(100 * len(A & B) / len(A | B))
+            if pct >= SIMILAR_PCT:
+                a["duplicates"]["similar"].append({"id": b["id"], "pct": pct})
+                b["duplicates"]["similar"].append({"id": a["id"], "pct": pct})
+    for p in projects:
+        p["duplicates"]["similar"].sort(key=lambda x: (-x["pct"], x["id"]))
+    return sorted(groups)
 
 
 # ------------------------------------------------------------------ documents
@@ -292,7 +333,17 @@ def render_project(p: dict) -> str:
         [f"Functions with complexity >= {HIGH_CC}", p["high_complexity"]],
         ["Declared dependencies", f"{p['deps']['count']} ({', '.join(p['deps']['sources']) or 'none found'})"],
         ["Recommended mode", f"{p['mode']['mode']}" + (" (one module at a time)" if p["mode"]["module_at_a_time"] else "")]])
-    L += ["", "Why this class: " + "; ".join(p["class_reasons"]) + ".", "", "## How to prove changes", ""]
+    L += ["", "Why this class: " + "; ".join(p["class_reasons"]) + ".", ""]
+    dup = p["duplicates"]
+    if dup["same_as"] or dup["similar"]:
+        L += ["## Duplicates", ""]
+        if dup["exact_of"]:
+            L += [f"- **Exact copy of `{dup['exact_of']}`** (same files, same contents). Plan and optimize that one; carry the change over rather than repeating the work."]
+        elif dup["same_as"]:
+            L += ["- Has exact copies: " + ", ".join(f"`{i}`" for i in dup["same_as"]) + ". This is the one to work on."]
+        L += [f"- Similar to `{x['id']}`: {x['pct']}% of non-trivial files are identical. Check whether the shared code should be optimized once." for x in dup["similar"]]
+        L += [""]
+    L += ["## How to prove changes", ""]
     n = 0
     for s in proof_steps(p):
         if s.startswith("   "):
@@ -332,14 +383,25 @@ def render_project(p: dict) -> str:
     return "\n".join(L) + "\n"
 
 
-def render_index(name: str, projects: list[dict], skipped: dict, truncated: bool) -> str:
+def dup_cell(p: dict) -> str:
+    d = p["duplicates"]
+    if d["exact_of"]:
+        return f"copy of {d['exact_of']}"
+    bits = (["has copies"] if d["same_as"] else []) + [f"~{x['id']} {x['pct']}%" for x in d["similar"][:2]]
+    return ", ".join(bits) or "-"
+
+
+def render_index(name: str, projects: list[dict], skipped: dict, truncated: bool, groups: list[list[str]]) -> str:
     L = [f"# Isomin survey: {name}", "",
          "Static survey, generated from templates. Nothing was executed or edited, and a rerun on the same tree gives the same files.", "",
          "## Projects", ""]
-    L += table(["Project", "Readiness", "Source files", "Code lines", "Tests", "Risk flags", "Mode", "Plan"],
+    L += table(["Project", "Readiness", "Source files", "Code lines", "Tests", "Risk flags", "Mode", "Duplicates", "Plan"],
                [[f"`{p['name']}`", p["class"], p["files"]["source"], p["totals"]["code_lines"], p["test_functions"],
                  ", ".join(sorted(p["risks"]["side_effects"]) + (["secrets"] if p["risks"]["secrets_flagged"] else [])) or "-",
-                 p["mode"]["mode"], f"[{p['id']}](projects/{p['id']}.md)"] for p in projects])
+                 p["mode"]["mode"], dup_cell(p), f"[{p['id']}](projects/{p['id']}.md)"] for p in projects])
+    if groups:
+        L += ["", "## Exact duplicates", "", "Each group has identical files and contents; work on the first, carry changes to the rest.", ""]
+        L += [f"- {', '.join(f'`{i}`' for i in g)}" for g in groups]
     L += ["", "## Readiness classes", ""] + [f"- **{k}**: {v}" for k, v in CLASS_HELP.items()]
     L += ["", "## Skipped", ""]
     if skipped:
@@ -374,13 +436,16 @@ def main() -> int:
     used: set[str] = set()
     owned = assign(root, pyfiles, markers)
     projects = [analyze(root, owner, owned[owner], used) for owner in sorted(owned)]
+    groups = find_duplicates(projects)
+    for p in projects:
+        del p["_file_hashes"]
     (out / "projects").mkdir(parents=True, exist_ok=True)
     for p in projects:
         (out / "projects" / f"{p['id']}.md").write_text(render_project(p), encoding="utf-8")
-    (out / "index.md").write_text(render_index(root.name, projects, skipped, truncated), encoding="utf-8")
+    (out / "index.md").write_text(render_index(root.name, projects, skipped, truncated, groups), encoding="utf-8")
     survey = {"schema": SCHEMA, "root": root.name,
               "settings": {"exclude": sorted(a.exclude), "max_files": a.max_files, "max_file_kb": a.max_file_kb},
-              "skipped": {k: sorted(v) for k, v in sorted(skipped.items())}, "truncated": truncated, "projects": projects}
+              "skipped": {k: sorted(v) for k, v in sorted(skipped.items())}, "truncated": truncated, "duplicate_groups": groups, "projects": projects}
     (out / "survey.json").write_text(json.dumps(survey, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     written = {f"{p['id']}.md" for p in projects}
     stale = sorted(f.name for f in (out / "projects").glob("*.md") if f.name not in written)
@@ -388,7 +453,7 @@ def main() -> int:
     for p in projects:
         counts[p["class"]] = counts.get(p["class"], 0) + 1
     print(json.dumps({"tool": "isomin/survey", "schema": SCHEMA, "projects": len(projects), "classes": counts,
-                      "files_analyzed": len(pyfiles), "skipped": {k: len(v) for k, v in sorted(skipped.items())},
+                      "duplicate_groups": len(groups), "files_analyzed": len(pyfiles), "skipped": {k: len(v) for k, v in sorted(skipped.items())},
                       "truncated": truncated, "out": str(out), "stale_plan_files": stale}))
     return 0
 
