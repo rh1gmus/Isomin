@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "suffix words are removed only on word boundaries ('Cooper' keeps its letters); '&' becomes 'and'; edge punctuation is stripped, not just whitespace",
+ "expect": {
+  "good": "PASS",
+  "bad_no_boundary": "FAIL",
+  "bad_strip_ws_only": "FAIL",
+  "bad_ampersand_kept": "FAIL"
+ }
+}

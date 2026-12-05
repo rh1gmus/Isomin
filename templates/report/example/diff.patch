@@ -1,0 +1,29 @@
+diff --git a/src/exampleapp/core/dedupe.py b/src/exampleapp/core/dedupe.py
+index 511256e..681b86f 100644
+--- a/src/exampleapp/core/dedupe.py
++++ b/src/exampleapp/core/dedupe.py
+@@ -31,7 +31,8 @@ def uid_for(canonical_url: str) -> str:
+ 
+ def _tokens(text: str) -> list[str]:
+-    decomposed = unicodedata.normalize("NFKD", text)
+-    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+-    return re.findall(r"\w+", stripped.casefold())
++    if not text.isascii():  # ASCII has no decomposition and no combining marks: nothing to strip
++        decomposed = unicodedata.normalize("NFKD", text)
++        text = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
++    return re.findall(r"\w+", text.casefold())
+ 
+ 
+diff --git a/src/exampleapp/core/normalize.py b/src/exampleapp/core/normalize.py
+index 9fde103..9d765a4 100644
+--- a/src/exampleapp/core/normalize.py
++++ b/src/exampleapp/core/normalize.py
+@@ -152,7 +152,5 @@ def canonical_url(url: str) -> str:
+     if port is not None and port not in (80, 443):
+         netloc += f":{port}"
+-    path = re.sub(r"/{2,}", "/", parts.path) or "/"
+-    if len(path) > 1:
+-        path = path.rstrip("/") or "/"
++    path = re.sub(r"/{2,}", "/", parts.path).rstrip("/") or "/"
+     pairs = sorted(
+         (k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if not _is_tracking(k)

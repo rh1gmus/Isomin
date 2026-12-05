@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "padding is recomputed (-len % 4, so 0 extra when already aligned); validate=True rejects junk; urlsafe '-' and '_' are mapped back first",
+ "expect": {
+  "good": "PASS",
+  "bad_no_validate": "FAIL",
+  "bad_pad_always": "FAIL",
+  "bad_no_urlsafe": "FAIL"
+ }
+}

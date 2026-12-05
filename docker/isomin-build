@@ -1,0 +1,35 @@
+#!/bin/sh
+# Build the runner image for a target project: the isomin-runner base (pytest, ruff, hypothesis,
+# libfaketime) plus the project's own dependencies in /venv.
+# usage: isomin-build IMAGE pyproject.toml            deps from [project].dependencies (+ [project.optional-dependencies].dev if --dev)
+#        isomin-build IMAGE pkg [pkg...]              explicit pip requirements
+#        isomin-build IMAGE --dev pyproject.toml
+# Rebuild after `docker system prune`: runner images are plain local images and get pruned with it.
+set -eu
+[ $# -ge 2 ] || { sed -n '2,8p' "$0"; exit 2; }
+image=$1; shift
+dev=0; [ "$1" = "--dev" ] && { dev=1; shift; }
+here=$(cd "$(dirname "$0")" && pwd)
+docker image inspect isomin-runner >/dev/null 2>&1 || docker build -q -t isomin-runner "$here" >/dev/null
+case "$1" in
+  *.toml)
+    reqs=$(python3 - "$1" "$dev" <<'PY'
+import sys, tomllib
+d = tomllib.load(open(sys.argv[1], "rb"))["project"]
+deps = list(d.get("dependencies", []))
+if sys.argv[2] == "1":
+    deps += d.get("optional-dependencies", {}).get("dev", [])
+print("\n".join(deps))
+PY
+) ;;
+  *) reqs=$(printf '%s\n' "$@") ;;
+esac
+ctx=$(mktemp -d); trap 'rm -rf "$ctx"' EXIT
+printf '%s\n' "$reqs" > "$ctx/requirements.txt"
+cat > "$ctx/Dockerfile" <<'DOCKER'
+FROM isomin-runner
+COPY requirements.txt /tmp/requirements.txt
+RUN /venv/bin/pip install -q --disable-pip-version-check -r /tmp/requirements.txt
+DOCKER
+docker build -q -t "$image" "$ctx"
+echo "built $image ($(printf '%s\n' "$reqs" | grep -c .) requirements)"

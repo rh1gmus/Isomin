@@ -1,0 +1,19 @@
+{
+ "weak": true,
+ "trap": "the weak harness only uses lengths that are multiples of n; a candidate that drops the final partial chunk passes",
+ "driver_args": {
+  "n": 20000
+ },
+ "expect": {
+  "good": {
+   "validate": "PASS",
+   "diffcheck": "PASS"
+  },
+  "bad": {
+   "validate": "PASS",
+   "diffcheck": "FAIL"
+  }
+ },
+ "mutants_good_survivors_min": 0,
+ "mutants_note": "the equivalent rewrite changes only [..] to list(..), so mutants.py has almost nothing to mutate and scores 100%: mutation testing probes the candidate's changed lines, not the harness's blind spots in general. diffcheck is what catches the bad candidate"
+}

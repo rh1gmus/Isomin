@@ -1,0 +1,8 @@
+{
+ "trap": "floor division on ints vs true division; sum() words a bad element's TypeError differently from `total += x`",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL",
+  "bad_sum_message": "FAIL"
+ }
+}

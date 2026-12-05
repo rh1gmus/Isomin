@@ -1,0 +1,8 @@
+{
+ "trap": "str.isdigit() accepts superscripts and other Unicode digits; the original accepts only 0-9",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL",
+  "bad_isdecimal": "FAIL"
+ }
+}

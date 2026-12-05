@@ -1,0 +1,19 @@
+{
+ "weak": true,
+ "trap": "the original's quirk at n=0 (s[:-1] + ellipsis) is kept on purpose; the weak harness uses n >= 3, so 'fixing' the quirk passes",
+ "driver_args": {
+  "n": 20000
+ },
+ "expect": {
+  "good": {
+   "validate": "PASS",
+   "diffcheck": "PASS"
+  },
+  "bad": {
+   "validate": "PASS",
+   "diffcheck": "FAIL"
+  }
+ },
+ "mutants_good_survivors_min": 0,
+ "mutants_note": "the equivalent rewrite only turns concatenation into an f-string, so mutants.py has nothing meaningful to mutate (f-strings are skipped) and scores 100%; diffcheck is what catches the bad candidate"
+}

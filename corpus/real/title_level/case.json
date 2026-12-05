@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "levels are tried highest first so 'Senior Architect' is 4; matching is on the lower-cased title and on word boundaries ('Misleading' is not a lead)",
+ "expect": {
+  "good": "PASS",
+  "bad_ascending": "FAIL",
+  "bad_no_lower": "FAIL",
+  "bad_lead_substring": "FAIL"
+ }
+}

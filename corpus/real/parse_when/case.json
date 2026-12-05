@@ -1,0 +1,9 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "lstrip('-') is what lets negative epochs through; isdigit on str.digits accepts Unicode digits too",
+ "expect": {
+  "good": "PASS",
+  "bad_no_negative": "FAIL",
+  "bad_date_format": "FAIL"
+ }
+}

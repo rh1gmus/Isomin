@@ -1,0 +1,7 @@
+{
+ "trap": "any() stops at the first hit; a list comprehension evaluates everything (visible through side effects)",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

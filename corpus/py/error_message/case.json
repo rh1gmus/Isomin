@@ -1,0 +1,7 @@
+{
+ "trap": "exception type and message are observable",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

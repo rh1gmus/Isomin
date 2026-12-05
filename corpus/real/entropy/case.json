@@ -1,0 +1,9 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "float summation: sum() is compensated on Python 3.12+, so an explicit += loop differs in the last bits; -log2 vs log2(n/k) flips the sign of zero (-0.0)",
+ "expect": {
+  "good": "PASS",
+  "bad_log_flip": "FAIL",
+  "bad_loop_sum": "FAIL"
+ }
+}

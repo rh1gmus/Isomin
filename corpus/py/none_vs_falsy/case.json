@@ -1,0 +1,7 @@
+{
+ "trap": "'x or default' replaces every falsy value, 'is None' only None",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

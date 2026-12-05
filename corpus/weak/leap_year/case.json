@@ -1,0 +1,18 @@
+{
+ "weak": true,
+ "trap": "the weak harness never tries a century year; dropping the 400 rule passes it",
+ "driver_args": {
+  "n": 20000
+ },
+ "expect": {
+  "good": {
+   "validate": "PASS",
+   "diffcheck": "PASS"
+  },
+  "bad": {
+   "validate": "PASS",
+   "diffcheck": "FAIL"
+  }
+ },
+ "mutants_good_survivors_min": 1
+}

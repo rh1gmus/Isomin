@@ -1,0 +1,182 @@
+{
+ "_doc": "All project-specific text for make_report.py. Placeholders in {braces} are filled from the data: {n_runs} {n_items} {digests} {primary_gain} {primary_share} {expected} {e2e_verdict} {e2e_median} {pairs} {micro_runs}.",
+ "title": "ExampleApp: Isomin optimization benchmark",
+ "eyebrow": "ExampleApp · Isomin benchmark",
+ "headline": "Two safe optimizations, measured honestly",
+ "subtitle": "Original and optimized ExampleApp, built from git and run side by side in an isolated network: micro-benchmarks, a full ingest, API load, and a byte-level equivalence check.",
+ "versions": {
+  "a": {
+   "key": "vanilla",
+   "label": "Vanilla",
+   "commit": "fd16ed5"
+  },
+  "b": {
+   "key": "optimized",
+   "label": "Optimized",
+   "commit": "3cbec8c"
+  }
+ },
+ "meta": [
+  "2 shipped files differ"
+ ],
+ "summary_lead": "ExampleApp was run through Isomin, a tool that only accepts a code change if it can prove behavior is identical. Two changes passed. This page measures what they are worth.",
+ "hero": {
+  "number": "0",
+  "text": "<b>Behavior differences.</b> Both versions produced a byte-identical database from {n_runs} full ingests of {n_items} items, passed all 780 tests, and matched across 3.1 million generated inputs. Nothing a user can observe has changed."
+ },
+ "tiles": [
+  {
+   "label": "Title fingerprint, ASCII titles",
+   "bench": "title_fingerprint (ASCII titles)",
+   "note": "the hot path of every new item"
+  },
+  {
+   "label": "Normalize one item",
+   "bench": "normalize_item",
+   "note": "per item"
+  }
+ ],
+ "primary_micro": "normalize_item",
+ "primary_profile_group": "normalize_item (exampleapp)",
+ "touched_profile_prefixes": [
+  "normalize_item",
+  "title_fingerprint"
+ ],
+ "meaning": [
+  "The optimized functions are <b>really faster</b>: ASCII title fingerprints take 47% less time, and one normalized item {primary_gain} less. Accented and CJK titles, and HTML-to-text, are unchanged by design.",
+  "The whole pipeline shows <b>{e2e_verdict}</b>. That is what the arithmetic predicts: the changed code is {primary_share} of ingest CPU, so its gain is worth {expected} overall. Ingest time is dominated by feed parsing, topic matching and SQLite writes, which these changes do not touch.",
+  "<b>Recommendation:</b> keep both changes. They cost nothing in risk (proven equivalent, covered by 10 new golden tests) and the dedupe change is a free win wherever titles are ASCII. Do not expect users to notice; the value is cheaper CPU on the worker and a stronger test net."
+ ],
+ "changes": {
+  "lead": "Exactly two shipped files differ between the images (verified by checksum inside both). <code>db.py</code>, the API and every other module are byte-identical.",
+  "diff_file": "diff.patch",
+  "bullets": [
+   "<b>normalize.py.</b> The redundant <code>if len(path) &gt; 1</code> guard in <code>canonical_url</code> is folded into one expression. Same result for every string (checked exhaustively up to length 9).",
+   "<b>dedupe.py.</b> <code>_tokens</code> skips Unicode normalization and the per-character combining-mark test when the text is pure ASCII, where both can only return their input. Non-ASCII text takes the identical path as before."
+  ],
+  "not_shipped": "A third candidate (a faster <code>html_to_text</code> path) passed validation but was deliberately not shipped: it saves about 6 µs per value and was judged not worth the diff. It is absent from both images."
+ },
+ "method": {
+  "lead": "Everything ran on one host in containers on a private Docker network with no internet and no published ports, built from <code>git archive</code>, so uncommitted local edits could not leak in.",
+  "design": [
+   "<b>Fair pairs.</b> Versions alternate in ABBA order across trials so drift (thermal, neighbors, cache) hits both equally.",
+   "<b>Fresh state.</b> Every ingest starts on an empty tmpfs database; one discarded warm-up per version.",
+   "<b>Pinned CPUs.</b> Feed server, ingest/API and load client each get their own cores on a host shared with {other_containers} other containers.",
+   "<b>Real pipeline.</b> The ingest driver builds the same objects as the CLI. Only the 1-request-per-second politeness delay is set to zero, because it would otherwise measure sleeping, not code.",
+   "<b>Synthetic but realistic feeds.</b> 40 feeds × 250 items: mostly ASCII English titles, entities, accents, CJK, <code>| Site</code> suffixes, tracking parameters, HTML summaries and cross-feed duplicates.",
+   "<b>Statistics.</b> Paired differences per trial, seeded bootstrap 95% interval of the median, exact sign-flip test. No outlier removal."
+  ]
+ },
+ "micro": {
+  "lead": "The functions the changes touch, timed in-process on {items} generated items ({ascii_titles} ASCII titles, {non_ascii_titles} accented or CJK).",
+  "caption": "Hover a bar for the exact value."
+ },
+ "e2e": {
+  "id": "ingest",
+  "title": "End-to-end ingest",
+  "lead": "The real pipeline pulled {n_items} items from 40 feeds into an empty database, {pairs} times per version.",
+  "unit": "full ingest of {n_items} items",
+  "profile_caption": "cProfile of one full ingest (profiling inflates Python-level time; read the shares, not the seconds). Orange marks the code this change touched."
+ },
+ "api": {
+  "lead": "Each version served its own database (populated by the ingest above) behind <code>exampleapp api</code>. A load client held 8 persistent connections per endpoint for 8 s after a 2 s warm-up, {api_rounds} rounds each, interleaved. The changed code runs at ingest time, so no difference is expected; this is a regression check."
+ },
+ "evidence": {
+  "lead": "A faster function is only worth shipping if nothing else changed. The evidence, strongest first:",
+  "identical": [
+   "{digests} distinct database digest across all {n_runs} full ingests of both versions: every item, URL, fingerprint, summary and topic match.",
+   "780 tests pass on the shipped tree, including 10 new golden tests, with a fixed clock and no network.",
+   "7,508 recorded values compared one by one between versions: 0 differences.",
+   "3,141,293 generated inputs (every Unicode code point alone and in context, 400k pairs, 150k random titles, every path shape) compared across separate processes: identical hashes."
+  ],
+  "mutants_lead": "The validator is only trustworthy if it fails on bad code. Twelve deliberate breakages:",
+  "mutants": [
+   [
+    "A",
+    "Remove the API auth check",
+    "Caught",
+    "12 tests fail"
+   ],
+   [
+    "B",
+    "Stop trimming trailing slashes",
+    "Caught",
+    "5 tests fail"
+   ],
+   [
+    "C",
+    "Stop sorting query parameters",
+    "Caught",
+    "2 tests fail"
+   ],
+   [
+    "D",
+    "Reword one log line (every test still passes)",
+    "Caught",
+    "stderr comparison alone"
+   ],
+   [
+    "E",
+    "Off-by-one on the URL length limit",
+    "Missed at first, caught after the new golden corpus",
+    "boundary tests added"
+   ],
+   [
+    "F",
+    "Skip HTML entity decoding",
+    "Caught",
+    "3 differences"
+   ],
+   [
+    "G",
+    "Collapse only runs of 3+ slashes",
+    "Caught",
+    "3 differences"
+   ],
+   [
+    "H",
+    "Dedupe: skip the combining-mark strip",
+    "Caught",
+    "2 differences"
+   ],
+   [
+    "I",
+    "Dedupe: comparable threshold 20 to 19",
+    "Caught",
+    "2 differences"
+   ],
+   [
+    "J",
+    "Dedupe: fingerprint 24 to 23 characters",
+    "Caught",
+    "4 differences"
+   ],
+   [
+    "K",
+    "Dedupe: NFKD to NFKC",
+    "Caught",
+    "6 differences"
+   ],
+   [
+    "L",
+    "Dedupe: wrong suffix rule",
+    "Caught",
+    "2 differences"
+   ]
+  ]
+ },
+ "limits": [
+  "<b>Synthetic feeds.</b> Real feeds have different title and markup mixes. The gain scales with the share of ASCII titles; accented and CJK titles see none.",
+  "<b>Shared host.</b> Other workloads ran alongside; pinning and interleaving reduce but do not remove noise. The ingest result is a bound on the effect, not a precise measurement of it.",
+  "<b>No network or TLS cost.</b> Feeds were local, and the politeness delay was off. A real run is slower and even less sensitive to these changes.",
+  "<b>Small, noisy API sample.</b> Four rounds per endpoint. One optimized <code>healthz</code> round ran at half speed and one vanilla <code>search</code> round dipped about 13%, both host noise on a shared machine. The changed code does not run on those paths, so treat any API difference as noise. This is a regression check, not a precision comparison.",
+  "<b>Python 3.12 only.</b> The ASCII shortcut relies on stable <code>unicodedata</code> behavior; the golden corpus will flag any change on upgrade."
+ ],
+ "reproduce": {
+  "commands": [
+   "./run_all.sh 40 250 12 15 4     # feeds, items/feed, ingest pairs, micro pairs, API rounds",
+   "python3 make_report.py --dir .   # rebuilds site/index.html from results/*.jsonl"
+  ],
+  "note": "Harness, raw per-trial results and this page live in <code>reports/exampleapp-benchmark/</code>. Per-module reports are in <code>reports/isomin-exampleapp-*</code>."
+ }
+}

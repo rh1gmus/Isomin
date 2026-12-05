@@ -1,0 +1,7 @@
+{
+ "trap": "round() is banker's rounding on binary floats; int(x*100+.5)/100 is not",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

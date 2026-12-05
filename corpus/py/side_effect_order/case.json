@@ -1,0 +1,7 @@
+{
+ "trap": "order of side effects is observable",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

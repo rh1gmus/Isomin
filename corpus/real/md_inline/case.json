@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "escape first with quote=False; code, bold, then links, in that order (a URL containing ** differs if links go first)",
+ "expect": {
+  "good": "PASS",
+  "bad_no_escape": "FAIL",
+  "bad_quote_true": "FAIL",
+  "bad_link_first": "FAIL"
+ }
+}

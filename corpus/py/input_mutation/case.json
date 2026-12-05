@@ -1,0 +1,7 @@
+{
+ "trap": "sorted() returns a copy; list.sort() mutates the caller's list",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

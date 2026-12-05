@@ -1,0 +1,7 @@
+{
+ "trap": "mutable default argument shared across calls is the original's (buggy) behavior; 'fixing' it changes output",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "trap": "returns a generator (lazy, side effects on consumption); a list changes type and when work happens; `x ** 2` words a bad element's TypeError differently from `x * x`",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL",
+  "bad_pow_message": "FAIL"
+ }
+}

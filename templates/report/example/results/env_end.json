@@ -1,0 +1,12 @@
+{
+ "date_utc": "2026-12-04T05:58:52Z",
+ "kernel": "Linux 6.12.117+deb13-amd64",
+ "cpu": "Intel(R) Core(TM) i7-3770 CPU @ 3.40GHz",
+ "cpus": 8,
+ "mem_total_mb": 15883,
+ "mem_available_mb": 7297,
+ "loadavg": "5.98 4.91 3.13",
+ "docker": "29.10.0",
+ "running_containers": 14,
+ "python_in_image": "Python 3.12.16"
+}

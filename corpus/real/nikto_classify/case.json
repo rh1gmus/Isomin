@@ -1,0 +1,9 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "severity comes from the FIRST matching regex in order HIGH, INFO, MEDIUM: a message that matches two classes must keep the original winner",
+ "expect": {
+  "good": "PASS",
+  "bad_med_before_high": "FAIL",
+  "bad_info_last": "FAIL"
+ }
+}

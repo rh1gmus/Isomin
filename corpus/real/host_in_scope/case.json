@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "wildcard match needs a label before the suffix (len check); a trailing dot is stripped; junk characters must be rejected by a FULL match",
+ "expect": {
+  "good": "PASS",
+  "bad_no_len_check": "FAIL",
+  "bad_no_rstrip": "FAIL",
+  "bad_search": "FAIL"
+ }
+}

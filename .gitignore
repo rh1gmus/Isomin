@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.isomin_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.mut/
+.isomin_mut/
+.env
+.env.*
+*.local.*
+.claude/
+cassettes/

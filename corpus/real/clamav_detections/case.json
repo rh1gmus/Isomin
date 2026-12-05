@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "only lines before SCAN SUMMARY count; the path prefix test needs the separator (/scan-evil is not inside /scan); lines are stripped and fully anchored",
+ "expect": {
+  "good": "PASS",
+  "bad_prefix_no_sep": "FAIL",
+  "bad_no_strip": "FAIL",
+  "bad_unanchored_end": "FAIL"
+ }
+}

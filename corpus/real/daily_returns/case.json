@@ -1,0 +1,9 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "last point of each UTC day wins; zero equity must be skipped, not divided by",
+ "expect": {
+  "good": "PASS",
+  "bad_zero": "FAIL",
+  "bad_first_of_day": "FAIL"
+ }
+}

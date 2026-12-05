@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "punctuation and seniority/remote words are noise (so 'Senior X' equals 'X'); whitespace collapses and the ends are stripped",
+ "expect": {
+  "good": "PASS",
+  "bad_keep_punct": "FAIL",
+  "bad_keep_seniority": "FAIL",
+  "bad_no_strip": "FAIL"
+ }
+}

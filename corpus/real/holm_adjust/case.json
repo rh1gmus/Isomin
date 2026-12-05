@@ -1,0 +1,9 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "ties must be ordered by str(key); sort on p alone leaves insertion order",
+ "expect": {
+  "good": "PASS",
+  "bad_tiebreak": "FAIL",
+  "bad_no_running_max": "FAIL"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "a wildcard covers exactly one label (endswith would cover several); an empty left label must not match; names compare case-insensitively",
+ "expect": {
+  "good": "PASS",
+  "bad_endswith": "FAIL",
+  "bad_empty_label": "FAIL",
+  "bad_case": "FAIL"
+ }
+}

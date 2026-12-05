@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "None (not {}) without a summary marker; the FIRST marker splits (split, not rsplit); a repeated key keeps the LAST value",
+ "expect": {
+  "good": "PASS",
+  "bad_empty_dict": "FAIL",
+  "bad_rsplit": "FAIL",
+  "bad_first_wins": "FAIL"
+ }
+}

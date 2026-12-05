@@ -1,0 +1,8 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "`and` short-circuits: a malformed later field must NOT raise when an earlier field already failed to match",
+ "expect": {
+  "good": "PASS",
+  "bad_eager": "FAIL"
+ }
+}

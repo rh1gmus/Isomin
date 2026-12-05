@@ -1,0 +1,8 @@
+{
+ "trap": "dedupe must keep first-seen order (list(set) breaks it) and accept unhashable items (dict.fromkeys raises TypeError)",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL",
+  "bad_fromkeys": "FAIL"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "int() truncates (round() does not); the <500 hourly guess only applies when the interval is empty",
+ "expect": {
+  "good": "PASS",
+  "bad_round": "FAIL",
+  "bad_guess_any_interval": "FAIL"
+ }
+}

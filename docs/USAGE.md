@@ -1,0 +1,192 @@
+# Isomin scripts (Python, v0.1)
+
+Stdlib only. Uses `pytest` (required for validate), and `ruff` / `hypothesis` if they're installed.
+Keep all four files in one folder.
+
+| File | Role |
+|---|---|
+| `triage.py` | Metrics, risk scan, profile, hotspots, recommended mode |
+| `validate.py` | Golden-master diff of orig vs candidate, parse, lint delta, size delta, benchmark |
+| `iso_pytest_plugin.py` | Captures observables per test (loaded by validate.py) |
+| `iso_common.py` | Shared metrics, risk scan, network guard |
+
+## Triage
+
+```bash
+python triage.py path/to/pkg --entry pkg.mod:func --entry-args '[3000]' --usage rare|regular|hot
+python triage.py path/to/pkg --entry bench_wrapper.py --mocked   # code with network/LLM imports
+```
+
+- No `--entry`: static only (metrics, complexity ranking, risks).
+- If the scan finds network/LLM/process/winreg imports, profiling is skipped unless `--mocked` is passed. That flag means "this entry uses mocks or fixtures."
+- Hotspots = project functions that cover the top `--hot-pct` (default 80%) of project self-time.
+- Secrets are reported by location and type only; values are never printed.
+
+## Validate
+
+```bash
+# after each change batch (orig results cached in .isomin_cache/)
+python validate.py --orig orig/ --cand cand/ --harness tests/
+# final validation
+python validate.py --orig orig/ --cand cand/ --harness tests/ --bench pkg.mod:func --bench-args '[3000]'
+```
+
+Exit code 0 only for `PASS`. Other verdicts:
+- `FAIL`: a behavior diff, a parse error, a new lint warning, or a harness error
+- `NO_EVIDENCE`: the harness collected 0 tests
+- `HARNESS_UNSTABLE`: the original gives different results on 2 runs (fix seeding, time or ordering first)
+
+## Harness conventions
+
+- Keep the harness **outside** both trees. The target dir goes first on `PYTHONPATH`, so `import pkg` resolves to orig or cand.
+- Use the `observe` fixture for values: `observe("label", value)` records **type + value**, so `list` vs `tuple`, `1` vs `1.0`, and dict order all count. Generators are recorded as `<lazy:...>`, so laziness changes get caught. Wrap them in `list()` explicitly to compare items.
+- Exceptions: catch and `observe("exc", e)` to compare type **and message**. `pytest.raises` alone checks only the type.
+- Captured stdout/stderr, outcomes, and exception text are compared automatically. Memory addresses and tmp/target paths are normalized.
+- Non-loopback sockets raise `ConnectionRefusedError` in every run (harness, profile, bench), so a missed mock fails loudly. Mock LLM/API clients or replay recorded fixtures.
+- `PYTHONHASHSEED=0` and `--hypothesis-seed=0` are set. Seed your own RNGs and freeze clocks inside the harness.
+
+## Running it (Docker runner)
+
+`pytest`, `ruff` and `libfaketime` aren't installed on the host. Build the runner once, then call scripts through the wrapper:
+
+```bash
+docker build -t isomin-runner docker/          # pinned base: python 3.12.16, ruff 0.17.6, pytest, hypothesis (docker/requirements.txt), libfaketime (unpinned, apt)
+# per target project: FROM isomin-runner + that project's dependencies (pip into /venv)
+docker/isomin-docker IMAGE WORKDIR validate.py --orig /work/orig/src --cand /work/cand/src --harness /work/orig/tests ...
+ISOMIN_FREEZE='2026-11-20 13:30:00' docker/isomin-docker IMAGE WORKDIR triage.py ...   # frozen clock for triage
+```
+
+The container has no network; `WORKDIR` is mounted at `/work`.
+
+## Clock freezing and project layout (validate.py)
+
+- `--freeze-time 'YYYY-MM-DD HH:MM:SS'` sets the harness clock with libfaketime (harness only; benchmarks stay real). `--freeze-mode fixed` (default) never moves, so log timestamps match run to run; `start` begins there and ticks.
+- `--project-root DIR` runs each tree in a sandbox shaped like the project: `src/` is the tree under test, `tests/` a copy of the harness, everything else symlinked. Without it, tests that find `src/` or `config/` relative to themselves (`Path(__file__).parents[1] / "src"`) silently run the **original** code in the candidate run, which is a false-PASS hole.
+- A test that is racy by nature (threads, timing) makes the verdict `HARNESS_UNSTABLE`. Deselect it via `--pytest-args "--deselect <nodeid>"` and report the coverage gap.
+- Validate is only as strong as the harness. Prove it: break a copy on purpose and confirm `FAIL`. Boundary values with no test (an off-by-one on a limit) pass undetected.
+
+## Mechanical fixes: autofix.py
+
+```bash
+docker/isomin-docker IMAGE WORKDIR autofix.py --orig /work/orig/src --cand /work/cand/src --harness /work/harness \
+    --validate-args="--project-root /work/orig --freeze-time '2026-11-20 13:30:00'" [--groups ...] [--patch /work/autofix.patch]
+```
+Copies `--orig` to `--cand` if missing (orig is never edited), then applies ruff fixes one group at a time with `validate.py` after
+each. A group that fails is reverted and retried file by file. Default groups: `whitespace`, `pyupgrade-safe`, `comprehensions`
+(C413), `pie`. Opt-in (can change behavior; only the harness decides): `unused-imports`, `simplify`, `perf`, `comprehensions-unsafe`.
+`--list-groups` shows the rules. Use the `--validate-args="..."` form. Exit 0 only if the final candidate validates PASS; it refuses to
+start if the starting candidate does not. A weak harness lets risky groups through (the selftest shows an import side effect
+removed under a harness that does not observe it), so run `mutants.py` and `diffcheck.py` after, as for any change.
+
+## First-draft harness: scaffold_harness.py
+
+```bash
+docker/isomin-docker IMAGE WORKDIR scaffold_harness.py --src /work/orig/src --out /work/harness [--only pkg.mod[:func]] [--max-per-func 150] [--big]
+```
+Static (ast) scan of the tree, nothing is imported or run. For each public module-level function it writes cases from the parameter's
+annotation, default or name: an ordinary value, boundary and hostile values one parameter at a time (empty, None, negatives, Unicode
+digits, control characters, unhashable items, recording callbacks), a keyword-argument call (catches renamed parameters), then seeded
+random combinations. It `observe`s the result or exception (type and message) and the arguments afterwards (input mutation).
+`SCAFFOLD.json` lists what it did NOT do and why: `needs_mock` (network, processes, files, environment, plus callers of those),
+`nondeterministic` (clock, randomness: freeze or seed by hand), `not_scaffolded` (classes, async, decorated, `*args`), and `inferred_review`
+(parameters whose values were guessed from the name only: add real cases). Treat the output as a draft: it has no domain knowledge.
+Measured on the corpus (`corpus/run_corpus.py --blind`): the blind scaffolded harness caught 43 of 73 traps (59%) and failed 0 good candidates. Across the whole corpus (38 cases, 118 candidates) the gate gave 0 false PASS and 0 false FAIL, and on the 6 weak-harness traps `validate.py` missed all 6 while `diffcheck.py` caught 6 of 6. Scorecard: corpus/EVAL.md; method: corpus/README.md.
+
+## Code that calls an API: cassettes
+
+`iso_cassette.py` replays HTTP traffic from files so a function that talks to an API can be validated offline. It works at
+`http.client` (what `urllib.request` uses; `requests`/`urllib3` sit on it but are untested here; `httpx`, `aiohttp`, raw sockets and
+async clients are not covered, and their traffic is stopped by the network guard, never sent). In a harness:
+
+```python
+def test_fetch(observe, cassette):
+    with cassette("fetch_items"):                      # <harness dir>/cassettes/fetch_items.json
+        observe("items", fetch_items("https://api.example/v1/items?page=1"))
+```
+- **Replay is the only mode validate, mutants, triage and diffcheck ever run.** No socket is opened. A request with no recorded response is a
+  miss; leaving the `with` block after any miss raises `CassetteMiss` even if the code swallowed the error. A missing or stale cassette on the
+  ORIGINAL makes validate FAIL (a failure that is identical in both trees is not evidence); an original where every test fails is `NO_EVIDENCE`.
+- Match key: method, host:port, target (path + query, secret-looking query values redacted) and a body hash. Identical requests replay in order.
+  Request headers are never stored.
+- **Recording calls the real system.** `record_fixtures.py --src ORIG --harness H --i-understand-this-calls-live-systems` runs the harness against the
+  ORIGINAL once and writes the cassettes. It is human-started: the skill does not run it, and `iso_common.clean_env()` strips the switches that allow
+  it (`ISOMIN_ALLOW_LIVE`, `ISOMIN_CASSETTE_MODE`) from every other tool's child processes. Use a read-only or test credential and inputs that change nothing.
+  Credential response headers are dropped; a cassette whose traffic matches a secret pattern is not written; response bodies can still hold personal
+  data, so read them before committing. Hand-written cassettes: `make_cassette()`.
+- `scaffold_harness.py --fixtures`: functions that use only the network get `fixture_inputs/<mod>__<func>.json` (empty `cases`); once you fill in
+  real, safe inputs and re-run, it writes replay tests, then you record. Empty templates produce no test (listed under `needs_inputs`), so a stub
+  cannot pass silently.
+- Calls are counted per cassette (`Cassette.calls`) but not compared by default: a change that removes calls is the point of some optimizations.
+
+## Choosing the module: profile first
+
+`triage.py` with an `--entry` now lists `profile.modules` (self-time per file) and, for a large target, recommends
+which file to start with and which are cold (under 2% of project time). Complexity is not cost: in one real project the most
+complex function in `ingest.py` was 0.5% of runtime, and the real hotspot was the topic matcher.
+
+## Is the harness strong enough? mutants.py
+
+```bash
+docker/isomin-docker IMAGE WORKDIR mutants.py --orig /work/orig/src --cand /work/cand/src --harness /work/harness/tests \
+    --max 30 --jobs 2 --validate-args "--project-root /work/orig --freeze-time '2026-11-20 13:30:00' --pytest-args '-x -q'"
+```
+Mutates only the lines the candidate changed, runs `validate.py` on each mutant. Output: killed / survived, a score and the
+survivors by file:line. A survivor is an equivalent mutation or a harness gap; add a case that kills it or say why it is equivalent.
+`mutants.py` first runs `validate.py` on the UNMUTATED candidate with your arguments (the control run) and refuses to score if
+it does not PASS: otherwise a bad `--pytest-args` makes every mutant "fail" and the score reads 100%. A harness error is never
+counted as a kill.
+Tests of a property of the optimization itself (for example "the fast path is taken", "bs4 is not imported") fail on the original
+by design, so keep them out of the validate harness (`--pytest-args '--ignore=FILE'`) and pass them as `--property-tests FILE`:
+they run on every mutant that validate.py passes, and kill the "turn the fast path off" mutants.
+For a fast-path optimization, "condition -> False" and constants that gate the fast path are expected equivalents (the original
+code is the fallback); the `hint` field says so. Anything else surviving is a gap.
+
+## Many more inputs than the harness: diffcheck.py
+
+```bash
+docker/isomin-docker IMAGE WORKDIR diffcheck.py --orig /work/orig/src --cand /work/cand/src --driver /work/driver.py --driver-args '{"n": 400000}'
+```
+A driver defines `run(emit, **args)` and calls `emit(value)` / `emit.call(f, *args)` (records the value, or the exception type
+and message). Original and candidate run in separate fresh processes; the output is a digest per tree, and on a difference the
+first differing observation. Use it for pure functions with a large input space (parsers, matchers, normalizers, stored hashes).
+
+## Building the runner for a project: isomin-build
+
+`docker/isomin-build IMAGE pyproject.toml` (or `IMAGE pkg [pkg...]`) builds the base runner if needed and adds the project's
+dependencies. Runner images are ordinary local images: `docker system prune` removes them, so rebuild with this.
+
+## Pitfalls seen in real runs
+
+- `isomin-docker` runs scripts with `python -I`, which ignores `PYTHONPATH`. A script that needs the tree under test on `sys.path`
+  must insert it itself (diffcheck does); validate and triage set the path for you.
+- `isomin-docker` only runs scripts from this folder (mounted at `/isomin`). Keep ad hoc benchmark modules in `WORKDIR` and use
+  `ISOMIN_EXTRA_PYTHONPATH=/work/benchmods`.
+- A golden test that shares a process with other tests can miss a bug in lazily imported names (another test has already
+  imported the module). Check import-time behavior in a fresh interpreter (subprocess).
+- A benchmark result inside the noise band is "no measurable change". `validate.py` now writes `bench.claim`
+  (`faster` / `no measurable change` / `SLOWER`); report that, and drop the change if it adds code for no measured gain.
+- Orig caches (`.isomin_cache/`) are keyed by tree and harness hashes: after editing a harness file the baseline reruns.
+
+## Prior art considered (2026-12-04)
+
+Checked before building further; none covers the whole job (rewrite + proof + trap corpus), so Isomin wraps rather than replaces them.
+
+| Tool | What it does | Fit | Maintained / license | Why not adopt |
+|---|---|---|---|---|
+| Codeflash | LLM proposes speedups, verifies with your tests plus generated regression tests, opens PRs | Closest in goal | active (Nov 2026), non-standard license, hosted backend | Speed only, code goes to a hosted service, no hostile-input corpus, no mutation check of its own tests |
+| CrossHair `diffbehavior` | SMT-guided search for an input where two typed functions differ | Strong for small pure typed functions | active, MIT-style ("other") | Needs annotations, deep-copyable args and deterministic code; absence of a counterexample is not proof. Candidate to add as an optional extra check in `diffcheck.py` |
+| Hypothesis `write --equivalent` / `--errors-equivalent` | Generates a property test that two functions agree | The same idea as `diffcheck.py` | very active, MPL | Known gap for functions that mutate arguments (issue 4113). Candidate for the driver generator |
+| mutmut, cosmic-ray | Mutation testing | Same job as `mutants.py` | active, BSD / MIT | Whole-project and slow; ours is scoped to the changed lines |
+| vcrpy, pytest-recording | Record and replay HTTP | Same job as `iso_cassette.py` | active, MIT | Patch `requests`/`urllib3`, which the offline runner lacks; ours has the secrets scan and replay-only guard |
+| syrupy, ApprovalTests | Snapshot (golden master) testing | Same idea as `observe` | active, MIT / Apache | Compare one tree against a stored file; ours runs orig and candidate side by side |
+| PIE (Shypula et al.) | Research benchmark of LLM performance edits | Evidence, not a tool | paper | Measures speed with gem5, not equivalence |
+
+isomin (Doorman11991) was also checked: it is a coding agent for small local models and has no equivalence checking.
+
+Follow-ups worth trying: run `crosshair diffbehavior` and Hypothesis `--errors-equivalent` over the corpus to see whether they catch traps our harnesses miss.
+
+## Self-test
+
+`docker/isomin-docker IMAGE $PWD/selftest selftest/selftest.py` runs validate, mutants, diffcheck and triage on a toy project
+with known answers (an equivalent rewrite, a broken one, a weak and a strong harness). Run it after changing any script; it
+fails if a tool stops catching what it should.

@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "the limit applies AFTER whitespace collapse; stripped characters become spaces, not nothing; Zl/Zp can be dropped from the list because str.split() already treats U+2028/U+2029 as whitespace (a second equivalent candidate)",
+ "expect": {
+  "good": "PASS",
+  "bad_slice_first": "FAIL",
+  "bad_delete_not_space": "FAIL",
+  "good_drop_zl_zp": "PASS"
+ }
+}

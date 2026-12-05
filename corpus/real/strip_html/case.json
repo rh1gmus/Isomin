@@ -1,0 +1,9 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "entities are unescaped BEFORE tags are stripped; script/style blocks span lines (re.S) and match case-insensitively",
+ "expect": {
+  "good": "PASS",
+  "bad_no_dotall": "FAIL",
+  "bad_unescape_last": "FAIL"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "source": "real-world function from the author's own code (verbatim)",
+ "trap": "only ValueError is caught (None raises TypeError); the literal Z is part of the format; day keeps its leading zero",
+ "expect": {
+  "good": "PASS",
+  "bad_catch_all": "FAIL",
+  "bad_no_z": "FAIL",
+  "bad_day_no_zero": "FAIL"
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "trap": "max(lo, min(hi, v)) differs from the if-chain when lo > hi; harness must include inverted bounds",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL",
+  "bad_rename": "FAIL"
+ }
+}
