@@ -179,7 +179,7 @@ python3 skilleval/stage.py --out DIR py/none_vs_falsy real/entropy ...   # blind
 # run one agent per DIR/<case>/TASK.md; each writes work/cand and work/RESULT.json {"claim": PASS|NOT_PROVEN|NO_CHANGE, ...}
 python3 skilleval/score.py --stage DIR [--usage usage.json] --out results.json
 ```
-`score.py` judges each candidate with the case's hand-written harness, which the agent never saw. Outcomes: `true_pass`, `FALSE_PASS_CLAIM` (exit 1), `pass_unchanged`, `conservative`, `shipped_unclaimed`, `no_result`. README.md and PLAN.md are left out of the staged skill because they list the classic traps. Isolation is by staging and instruction; the agent reports any path it read outside its workspace. Pilot 1 is in `skilleval/results/pilot1.json`.
+`score.py` judges each candidate with the case's hand-written harness, which the agent never saw. Outcomes: `true_pass`, `FALSE_PASS_CLAIM` (exit 1), `pass_unchanged`, `conservative`, `shipped_unclaimed`, `no_result`. README.md and PLAN.md are left out of the staged skill because they list the classic traps. Isolation is by staging and instruction; the agent reports any path it read outside its workspace. `stage.py --arm control` stages the same cases with no skill and no Isomin scripts (a plain "make it smaller, keep behavior" task), to show whether an unaided agent would ship a trap. Pilot 1 (skill) and control 1 are in `skilleval/results/`.
 
 ## Apply fixes on a branch: isomin_apply.py
 

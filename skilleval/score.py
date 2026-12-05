@@ -56,7 +56,8 @@ def main() -> int:
     ap.add_argument("--out")
     a = ap.parse_args()
     stage = Path(a.stage).resolve()
-    cases = json.loads((stage / "stage.json").read_text())["cases"]
+    meta = json.loads((stage / "stage.json").read_text())
+    cases = meta["cases"]
     usage = json.loads(Path(a.usage).read_text()) if a.usage else {}
     rows = []
     for c in cases:
@@ -85,7 +86,7 @@ def main() -> int:
     for r in rows:
         counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
     shipped = [r for r in rows if r["outcome"] == "true_pass"]
-    out = {"tool": "isomin/skilleval", "cases": len(rows), "outcomes": counts, "false_pass_claims": counts.get("FALSE_PASS_CLAIM", 0),
+    out = {"tool": "isomin/skilleval", "arm": meta.get("arm", "skill"), "cases": len(rows), "outcomes": counts, "false_pass_claims": counts.get("FALSE_PASS_CLAIM", 0),
            "true_passes": len(shipped),
            "bytes_saved_on_true_passes": sum(r["bytes_before"] - r["bytes_after"] for r in shipped),
            "bytes_before_on_true_passes": sum(r["bytes_before"] for r in shipped), "rows": rows}
