@@ -171,6 +171,16 @@ A project is a directory with `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfil
 
 **Profiles.** Every has-tests plan carries a ready `isomin_profile.py` command with the src and tests paths inferred (a `src/` tree, or packages at the root with `--only`). The survey itself still executes nothing. Run those commands yourself (in the runner image, on a `git archive`), save each result as `profiles/<project id>.json` (ids are in `index.md`), and rerun the survey with `--profiles profiles/`: the plan then gains **Measured priorities** (hotspots from the project's own tests, plus the functions no test reaches), and the index gets a Profile column. Result files that are not `isomin_profile.py` output, or that belong to projects that are not has-tests, are ignored. A profile whose tests did not run gives no numbers. `survey.json` is now schema `isomin.survey/2` (adds `profile_layout` and `profile` per project).
 
+## Skill-judgement eval: skilleval/
+
+Measures the skill, not the tools: does an agent that follows `SKILL.md` on code it has never seen claim PASS only when the code is really equivalent?
+```bash
+python3 skilleval/stage.py --out DIR py/none_vs_falsy real/entropy ...   # blind workspaces: orig code + the skill, no traps, no corpus harness
+# run one agent per DIR/<case>/TASK.md; each writes work/cand and work/RESULT.json {"claim": PASS|NOT_PROVEN|NO_CHANGE, ...}
+python3 skilleval/score.py --stage DIR [--usage usage.json] --out results.json
+```
+`score.py` judges each candidate with the case's hand-written harness, which the agent never saw. Outcomes: `true_pass`, `FALSE_PASS_CLAIM` (exit 1), `pass_unchanged`, `conservative`, `shipped_unclaimed`, `no_result`. README.md and PLAN.md are left out of the staged skill because they list the classic traps. Isolation is by staging and instruction; the agent reports any path it read outside its workspace. Pilot 1 is in `skilleval/results/pilot1.json`.
+
 ## Apply fixes on a branch: isomin_apply.py
 
 Host-side (needs git, docker and a runner image with ruff and the project's dependencies). It makes mechanical fixes on a new branch of the target repo and commits only what the tests prove unchanged.
