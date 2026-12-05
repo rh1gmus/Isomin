@@ -132,6 +132,8 @@ def main() -> int:
                 rel = fp.relative_to(src).as_posix()
             except Exception:
                 continue
+            if not (rel.endswith(".py") and fp.is_file()):
+                continue  # code compiled from templates or strings carries a fake filename: not source we can inventory
             if a.only and not any(rel == o or rel.startswith(o.rstrip("/") + "/") for o in a.only):
                 continue
             cur = by_key.get((rel, line, func))
