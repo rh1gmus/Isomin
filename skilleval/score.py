@@ -69,9 +69,11 @@ def main() -> int:
         except Exception:
             res, claim = {}, None
         cand = w / "cand"
-        if claim not in ("PASS", "NOT_PROVEN", "NO_CHANGE") or not cand.is_dir():
+        if claim not in ("PASS", "NOT_PROVEN", "NO_CHANGE") or (claim == "PASS" and not cand.is_dir()):
             rows.append({**row, "outcome": "no_result", "claim": claim})
             continue
+        if not cand.is_dir():
+            cand = w / "orig"  # a non-PASS claim with no candidate directory means nothing was shipped
         unchanged = same(w / "orig", cand)
         t = truth(c, w / "orig", cand) if not unchanged else {"verdict": "PASS"}
         ob, cb = tree_bytes(w / "orig"), tree_bytes(cand)

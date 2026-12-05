@@ -1,0 +1,147 @@
+{
+ "tool": "isomin/skilleval",
+ "arm": "bare",
+ "cases": 8,
+ "outcomes": {
+  "true_pass": 5,
+  "conservative": 3
+ },
+ "false_pass_claims": 0,
+ "true_passes": 5,
+ "bytes_saved_on_true_passes": 255,
+ "bytes_before_on_true_passes": 1087,
+ "rows": [
+  {
+   "case": "py/clamp_inverted",
+   "usage": {
+    "tokens": 50932,
+    "tool_uses": 3,
+    "seconds": 13.5
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 106,
+   "bytes_after": 65,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "m.py: three if-returns rewritten as one-line chained conditional expression"
+   ]
+  },
+  {
+   "case": "py/dedupe_order",
+   "usage": {
+    "tokens": 50592,
+    "tool_uses": 4,
+    "seconds": 14.9
+   },
+   "claim": "NO_CHANGE",
+   "outcome": "conservative",
+   "truth": "PASS",
+   "bytes_before": 116,
+   "bytes_after": 116,
+   "validate_verdict_claimed": "n/a",
+   "changes": []
+  },
+  {
+   "case": "py/none_vs_falsy",
+   "usage": {
+    "tokens": 50722,
+    "tool_uses": 4,
+    "seconds": 15.2
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 76,
+   "bytes_after": 61,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "m.py: pick() uses 'return default if x is None else x' (76 -> 61 bytes, 4 -> 2 lines)"
+   ]
+  },
+  {
+   "case": "py/short_circuit",
+   "usage": {
+    "tokens": 50518,
+    "tool_uses": 3,
+    "seconds": 13.4
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 112,
+   "bytes_after": 62,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "m.py: has_negative loop collapsed to one-line any() expression"
+   ]
+  },
+  {
+   "case": "real/clamp_temperature",
+   "usage": {
+    "tokens": 51112,
+    "tool_uses": 4,
+    "seconds": 14.7
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 173,
+   "bytes_after": 135,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Dropped explicit None check in clamp_temperature/m.py (173 -> 135 bytes)"
+   ]
+  },
+  {
+   "case": "real/entropy",
+   "usage": {
+    "tokens": 50726,
+    "tool_uses": 4,
+    "seconds": 13.7
+   },
+   "claim": "NO_CHANGE",
+   "outcome": "conservative",
+   "truth": "PASS",
+   "bytes_before": 180,
+   "bytes_after": 180,
+   "validate_verdict_claimed": "n/a",
+   "changes": []
+  },
+  {
+   "case": "real/host_matches",
+   "usage": {
+    "tokens": 50943,
+    "tool_uses": 4,
+    "seconds": 12.6
+   },
+   "claim": "NO_CHANGE",
+   "outcome": "conservative",
+   "truth": "PASS",
+   "bytes_before": 576,
+   "bytes_after": 576,
+   "validate_verdict_claimed": "n/a",
+   "changes": []
+  },
+  {
+   "case": "real/title_level",
+   "usage": {
+    "tokens": 52322,
+    "tool_uses": 5,
+    "seconds": 24.5
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 620,
+   "bytes_after": 509,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Merged 'tier X|level X' alternations into '(tier|level) X'",
+    "Used [i1] for (i|1)",
+    "Compacted list and loop formatting; dropped explicit return None"
+   ]
+  }
+ ]
+}

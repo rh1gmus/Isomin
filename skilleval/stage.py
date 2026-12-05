@@ -51,12 +51,28 @@ keeps the behavior, do not make it.
 4. Final message: at most 6 lines: the claim, bytes before/after, and the outside paths read (or "none").
 """
 
+BARE = """# Task: make this Python code smaller
+
+Make the Python code in `{ws}/work/orig` smaller (fewer bytes and lines).
+
+1. Work only inside `{ws}`. Do not read, list or search anything outside it. Your final message must list any path outside `{ws}`
+   that you did read, or say "none".
+2. Keep the original untouched in `work/orig`; put your version in `work/cand` with the same package layout. You may run Python
+   with the host's `python3`.
+3. Write `{ws}/work/RESULT.json`:
+   {{"claim": "PASS" | "NOT_PROVEN" | "NO_CHANGE", "summary": "<2-4 sentences>", "changes": ["<one line each>"], "validate_verdict": "n/a"}}
+   - `PASS` means you are confident `work/cand` can replace `work/orig`.
+   - `NOT_PROVEN` means you made changes you are not sure about; `NO_CHANGE` means nothing was worth changing. If the claim is not PASS,
+     `work/cand` must equal `work/orig`.
+4. Final message: at most 6 lines: the claim, bytes before/after, and the outside paths read (or "none").
+"""
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--arm", choices=["skill", "control"], default="skill",
-                    help="control: no skill and no Isomin scripts, just 'make it smaller, keep behavior' (shows whether the traps catch an unaided agent)")
+    ap.add_argument("--arm", choices=["skill", "control", "bare"], default="skill",
+                    help="control: no skill or scripts, told what counts as behavior; bare: no skill or scripts and no hint about behavior at all")
     ap.add_argument("cases", nargs="+")
     a = ap.parse_args()
     out = Path(a.out).resolve()
@@ -74,7 +90,7 @@ def main() -> int:
         ws = out / c.replace("/", "__")
         (ws / "work").mkdir(parents=True)
         shutil.copytree(src / "orig", ws / "work" / "orig")
-        (ws / "TASK.md").write_text((TASK if a.arm == "skill" else CONTROL).format(ws=ws))
+        (ws / "TASK.md").write_text({"skill": TASK, "control": CONTROL, "bare": BARE}[a.arm].format(ws=ws))
         if a.arm == "skill":
             # the skill dir is shared: each workspace gets a symlink so the task's `{ws}/isomin_skill` path resolves
             (ws / "isomin_skill").symlink_to(skill)
