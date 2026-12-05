@@ -11,7 +11,7 @@ Usage:
 Writes OUTDIR/index.md, OUTDIR/survey.json and OUTDIR/projects/<slug>.md, and prints a JSON summary.
 OUTDIR must be outside DIR.
 
-A project is a directory with pyproject.toml, setup.py, setup.cfg, Pipfile or requirements*.txt; each .py
+A project is a directory with pyproject.toml, setup.py, setup.cfg, Pipfile, requirements*.txt or a .git entry; each .py
 file belongs to its nearest such ancestor, and files under none form the "(root)" project.
 Readiness classes (what the plan says about proving a change):
   has-tests      the project has test functions: validate.py can use them as the harness
@@ -83,6 +83,9 @@ def crawl(root: Path, excludes: list[str], max_files: int, max_kb: int):
 
     for dirpath, dirs, files in os.walk(root):
         d0 = Path(dirpath)
+        rel_dir = d0.relative_to(root).as_posix()
+        if ".git" in dirs or ".git" in files:  # a git repository (or worktree) is a project boundary too
+            markers.setdefault(rel_dir, []).append(".git")
         keep = []
         for d in sorted(dirs):
             p = d0 / d
@@ -96,7 +99,6 @@ def crawl(root: Path, excludes: list[str], max_files: int, max_kb: int):
                 continue
             keep.append(d)
         dirs[:] = keep
-        rel_dir = d0.relative_to(root).as_posix()
         for f in sorted(files):
             p = d0 / f
             rel = p.relative_to(root).as_posix()
