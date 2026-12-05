@@ -79,6 +79,13 @@ Every group has corpus evidence under `corpus/rules/`: a safe pattern it must ap
 start if the starting candidate does not. A weak harness lets risky groups through (the selftest shows an import side effect
 removed under a harness that does not observe it), so run `mutants.py` and `diffcheck.py` after, as for any change.
 
+## Profile through the project's tests: isomin_profile.py
+
+```bash
+docker/isomin-docker IMAGE WORKDIR isomin_profile.py --src /work/proj/src --tests /work/proj/tests [--pytest-args "-x"] [--repeat 3] [--hot-pct 80] [--out FILE]
+```
+Runs the project's own pytest suite in the container (offline) under cProfile, then ranks the functions under `--src` by self-time. Time spent in a generator expression, comprehension or lambda is credited to the function that contains it. Every function in `src` is classed: **measured** (a test called it) or **unmeasured** (no test did, so there is no timing evidence either way and a speed claim there is unsupported). Verdicts: `PROFILED`, `PROFILED_WITH_FAILURES` (numbers shown, treat with care), `NO_TESTS`, `ERROR`. `--repeat N` keeps the per-function minimum over N runs to reduce noise. Test-suite timing is a proxy for production load, not a measurement of it. It executes the project's tests, so it runs only in the runner image, never on the host.
+
 ## First-draft harness: scaffold_harness.py
 
 ```bash

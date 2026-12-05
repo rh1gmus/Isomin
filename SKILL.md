@@ -25,7 +25,7 @@ Binding rules: `PLAN.md` Part A. Tool usage and pitfalls: `docs/USAGE.md`. This 
 
 ## Run order
 1. **Intake.** Language, runtime, entry points, inputs, side effects. Ask only if a wrong guess would invalidate the tests.
-2. **Triage.** `triage.py PATH --entry pkg.mod:func --entry-args '[...]'`. Profile first: the complex function is often cold. Take the recommended module and mode (Quick / Optimized / Analyze only). Hotspot-first: change only what the profile marks hot.
+2. **Triage.** For a project with a test suite, `isomin_profile.py --src ... --tests ...` ranks src functions by self-time and lists the ones no test reaches (unmeasured: no speed claim there).  `triage.py PATH --entry pkg.mod:func --entry-args '[...]'`. Profile first: the complex function is often cold. Take the recommended module and mode (Quick / Optimized / Analyze only). Hotspot-first: change only what the profile marks hot.
 3. **Golden master.** Start with `scaffold_harness.py --src --out` (a draft: it skips anything needing mocks or a clock and lists it in `SCAFFOLD.json`; on the corpus it caught roughly half to four-fifths of traps blind). Then add the harness with the `observe` fixture (records type and value) over: normal, empty, None, unicode, huge, hostile, inverted bounds, error paths (observe the exception type AND message). Seed randomness, freeze clocks, mock externals.
 4. **Candidates.** List each change with category and risk (async/ordering = High). Keep a copy of orig untouched.
 5. **Mechanical fixes first.** `autofix.py --orig --cand --harness` (default groups only; each is validated and reverted on failure; every group has corpus evidence in `corpus/rules/`). Then the hand changes below.

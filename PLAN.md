@@ -21,7 +21,7 @@ Revision 2026-12-05 (r5): directory survey added (`isomin_survey.py`, plan docum
 | `SKILL.md` (5) | Drafted in the repo root (run order, rules, limits); not yet installed or tested by an eval |
 | Install as a skill (8) | Not done; needs the corpus eval first |
 | Eval loop (6) | Tool-level scorecard built and run (`corpus/eval.py`, `corpus/EVAL.md`): 0 false PASS, 0 false FAIL, autofix PASS 55/55, 14 of 14 autofix groups with corpus evidence (13 safe patterns applied, 4 traps held). Skill-judgement eval (agent that has not seen the traps) not run |
-| `isomin_survey.py` (directory crawl and plan documents) | Built, covered by selftest. Static, template-only. Test-suite profiling and a wider rule catalogue are not built |
+| `isomin_survey.py` (directory crawl and plan documents) | Built, covered by selftest. Static, template-only. Test-suite profiling is `isomin_profile.py` (phase 3, built 2026-12-05); the wider rule catalogue is phase 4 |
 | `isomin_apply.py` (mechanical fixes on a branch) | Built, covered by `selftest/host_selftest.py` (host-side: needs git and docker). `src/` layout only; default fix groups only change formatting-level code, so expect few edits on well-linted projects. Not yet run on a real repo |
 | Part C Claude-call pipeline (3g), PowerShell/Shell/JS ports (4) | Not built, v2 |
 
