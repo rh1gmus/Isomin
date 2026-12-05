@@ -150,6 +150,17 @@ A driver defines `run(emit, **args)` and calls `emit(value)` / `emit.call(f, *ar
 and message). Original and candidate run in separate fresh processes; the output is a digest per tree, and on a difference the
 first differing observation. Use it for pure functions with a large input space (parsers, matchers, normalizers, stored hashes).
 
+## Survey a whole directory: isomin_survey.py
+
+Point it at a directory and it finds every Python project in it, classifies how provable each one is, and writes plan documents. It is static only: it never imports, runs or edits the target, and it refuses an `--out` inside the target.
+
+```bash
+python isomin_survey.py ~/code --out plans/ [--exclude vendor_dir] [--max-files 5000]
+```
+Writes `plans/index.md`, `plans/survey.json` and one `plans/projects/<project>.md` per project. Documents come from templates (no AI), carry no timestamps or absolute paths, and a rerun on the same tree gives identical files.
+
+A project is a directory with `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile` or `requirements*.txt`; loose scripts form a `(root)` project. Virtualenvs (any `pyvenv.cfg`), caches, build output, vendored code and symlinks are skipped and listed. Readiness classes: `has-tests`, `scaffoldable`, `needs-mocks`, `analysis-only`; the class says what proof is available and whether a branch edit would be allowed later. Rankings are by complexity and are labelled unmeasured: complexity is not cost. Possible secrets are flagged by location and kind, never copied.
+
 ## Building the runner for a project: isomin-build
 
 `docker/isomin-build IMAGE pyproject.toml` (or `IMAGE pkg [pkg...]`) builds the base runner if needed and adds the project's

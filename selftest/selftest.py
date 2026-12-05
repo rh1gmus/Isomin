@@ -262,5 +262,50 @@ check("validate: an identical copy outside the project does not show 'new' lint 
 t = run("triage.py", "/work/good", "--entry", "toy.times:minutes", "--entry-args", '["09:30"]', "--root", "/work/good")
 check("triage: profile lists modules", "modules" in (t.get("profile") or {}), t.get("profile"))
 
+# survey: crawl, classify, write plan documents; static only, deterministic, never writes into the target
+import hashlib
+T = pathlib.Path("/tmp/iso_survey_t")
+shutil.rmtree(T, ignore_errors=True)
+def put(rel, text=""):
+    f = T / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text)
+put("app/pyproject.toml", '[project]\nname = "app"\ndependencies = ["requests>=2", "pyyaml"]\n')
+put("app/src/app/core.py", "def f(x):\n    if x > 1:\n        return x\n    return 0\n")
+put("app/tests/test_core.py", "def test_a():\n    assert True\n\ndef test_b():\n    assert True\n")
+put("tools/requirements.txt", "# pins\nrich==13.0\n")
+put("tools/pure.py", "def g(a, b):\n    return a + b if a else b\n")
+put("svc/setup.py", "from setuptools import setup\n")
+put("svc/client.py", 'import requests\nKEY = "' + FAKE_AWS_KEY + '"\ndef get(u):\n    return requests.get(u)\n')
+put("legacy/pyproject.toml", "[project]\nname = 'legacy'\n")
+put("legacy/old.py", 'print "py2 only"\n')
+put("boom.py", "open('/tmp/iso_survey_marker', 'w').write('ran')\ndef h():\n    return 1\n")
+for junk in (".venv/lib/x.py", "node_modules/j.py", "build/b.py", "vendor/v.py"):
+    put(junk, "def junk():\n    return 1\n")
+put(".venv/pyvenv.cfg"); put("myenv/pyvenv.cfg"); put("myenv/m.py", "def m():\n    return 1\n")
+os.symlink(T / "boom.py", T / "link.py")
+if os.path.exists("/tmp/iso_survey_marker"): os.remove("/tmp/iso_survey_marker")
+def tree_hash(d):
+    h = hashlib.sha256()
+    for p in sorted(pathlib.Path(d).rglob("*")):
+        h.update(str(p.relative_to(d)).encode())
+        if p.is_file() and not p.is_symlink(): h.update(p.read_bytes())
+    return h.hexdigest()
+before = tree_hash(T)
+sv = run("isomin_survey.py", str(T), "--out", "/tmp/iso_survey_out1")
+check("survey: finds the 5 projects (4 with markers + loose root script)", sv.get("projects") == 5, sv)
+check("survey: classifies has-tests / scaffoldable / needs-mocks / analysis-only", sv.get("classes") == {"has-tests": 1, "scaffoldable": 2, "needs-mocks": 1, "analysis-only": 1}, sv.get("classes"))
+check("survey: skips tooling dirs (.venv, node_modules, build), a custom-named virtualenv (pyvenv.cfg), vendored code and symlinks", sv.get("skipped") == {"cache-build-or-tooling": 3, "virtualenv": 1, "vendored": 1, "symlink": 1}, sv.get("skipped"))
+check("survey: never runs the target (import-time side effect did not happen)", not os.path.exists("/tmp/iso_survey_marker"))
+check("survey: never writes into the surveyed directory", tree_hash(T) == before)
+sv2 = run("isomin_survey.py", str(T), "--out", "/tmp/iso_survey_out2")
+def out_files(d): return {str(p.relative_to(d)): p.read_bytes() for p in pathlib.Path(d).rglob("*") if p.is_file()}
+o1, o2 = out_files("/tmp/iso_survey_out1"), out_files("/tmp/iso_survey_out2")
+check("survey: a rerun writes byte-identical documents (no timestamps, no absolute paths)", o1 and o1 == o2 and sv2.get("projects") == 5)
+check("survey: writes index, survey.json and one plan per project", len([k for k in o1 if k.startswith("projects/")]) == 5 and "index.md" in o1 and "survey.json" in o1, sorted(o1))
+check("survey: secret values never reach the documents, the finding does", all(FAKE_AWS_KEY.encode() not in v for v in o1.values()) and b"aws_access_key" in o1["projects/svc.md"])
+check("survey: the has-tests plan reports the test count and declared dependencies", b"Test functions | 2" in o1["projects/app.md"] and b"2 (pyproject.toml)" in o1["projects/app.md"])
+check("survey: no absolute paths in the output", all(b"/tmp/" not in v for v in o1.values()))
+bad = subprocess.run([sys.executable, f"{SC}/isomin_survey.py", str(T), "--out", str(T / "plans")], capture_output=True, text=True)
+check("survey: refuses an output directory inside the target", bad.returncode == 2 and not (T / "plans").exists(), bad.stdout[-120:])
+
 print("\n%s" % ("ALL OK" if not fails else f"{len(fails)} FAILED: {fails}"))
 sys.exit(1 if fails else 0)

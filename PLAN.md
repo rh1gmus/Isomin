@@ -4,6 +4,7 @@ Status: CONFIRMED 2026-12-03. Part A is the binding Project Instructions. Part B
 Revision 2026-12-03 (r2): added script hand-off pipeline (triage / autofix / validate), Quick mode, hotspot-first rule, and nondeterminism controls. Driven by the event log correlation run (faster result, ~20 min wall time).
 Revision 2026-12-04 (r3): added Part C (unattended gather → plan → apply pipeline using headless Claude Code, plus a run ledger measuring AI cost and target-code gains). Roadmap step 3g added (numbered after 3c-3f, which were built first).
 Revision 2026-12-04 (r4): added the Status table, scoped v1 to Python only (other languages and Part C are v2), made the corpus the first open step.
+Revision 2026-12-05 (r5): directory survey added (`isomin_survey.py`, plan documents from templates). The unattended design is revised: deterministic and template-only (no AI call yet), edits only on a branch of the target, Python first with a language-adapter seam for PowerShell/Shell/JS later.
 
 ## Status (2026-12-04)
 
@@ -20,7 +21,8 @@ Revision 2026-12-04 (r4): added the Status table, scoped v1 to Python only (othe
 | `SKILL.md` (5) | Drafted in the repo root (run order, rules, limits); not yet installed or tested by an eval |
 | Install as a skill (8) | Not done; needs the corpus eval first |
 | Eval loop (6) | Tool-level scorecard built and run (`corpus/eval.py`, `corpus/EVAL.md`): 0 false PASS, 0 false FAIL, autofix PASS 38/38. Skill-judgement eval (agent that has not seen the traps) not run |
-| Part C pipeline (3g), PowerShell/Shell/JS ports (4) | Not built, v2 |
+| `isomin_survey.py` (directory crawl and plan documents) | Built, covered by selftest. Static, template-only. Branch apply, test-suite profiling and a wider rule catalogue are not built |
+| Part C Claude-call pipeline (3g), PowerShell/Shell/JS ports (4) | Not built, v2 |
 
 **Not yet true, do not claim:** "zero false PASSes" (unmeasured until the corpus runs), "runs unattended" (every run so far was supervised), PowerShell/Shell/JS support. Known gap: in that project `timeutil`/`collectors` mutation score 65%, not proven by mutation, backstopped by the `parse_iso` diffcheck.
 

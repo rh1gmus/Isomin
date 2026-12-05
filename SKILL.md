@@ -36,6 +36,8 @@ Binding rules: `PLAN.md` Part A. Tool usage and pitfalls: `docs/USAGE.md`. This 
 10. **Executive report (mandatory).** Build it with `templates/report/make_report.py` from raw results and the tools' JSON; never type counts by hand. One cumulative report per project.
 11. **Deliver:** summary table (bytes, lines, runtime, memory, % change), verdict (PASS / PASS static-only with reason / FAIL, test count, runtimes), change log with risk, findings not applied (bugs, risky ideas, security), files (code + harness).
 
+Asked to look over a whole directory or many projects: run `isomin_survey.py DIR --out PLANS` first (static, never executes the target), then work project by project from its plan documents.
+
 ## Verdict wording
 - `PASS` only from `validate.py` exit 0, with the mutation score and diffcheck result next to it. A weak score is stated, not hidden.
 - Anything else is "not proven equivalent". Never write "equivalent" on judgment alone.
