@@ -1,0 +1,7 @@
+{
+ "trap": "a renamed parameter breaks keyword callers; a harness that only calls positionally cannot see it, so the interface has to be compared statically",
+ "expect": {
+  "good": "PASS",
+  "bad": "FAIL"
+ }
+}

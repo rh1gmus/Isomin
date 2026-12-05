@@ -9,7 +9,13 @@ Usage:
   validate.py --orig DIR --cand DIR --harness TESTS_DIR
               [--bench pkg.mod:func --bench-args '[...]' --bench-runs 7 --bench-warmup 2]
               [--freeze-time 'YYYY-MM-DD HH:MM:SS' [--freeze-mode fixed|start]] [--project-root DIR]
-              [--baseline-repeats 2] [--no-lint] [--no-cache] [--pytest-args "-k foo"] [--out FILE]
+              [--baseline-repeats 2] [--no-lint] [--no-cache] [--pytest-args "-k foo"] [--allow-surface-change] [--out FILE]
+
+Module surface (static, no execution): a harness that only imports the function under test cannot see a deleted
+public constant or a renamed parameter. validate therefore also compares the public surface of orig and cand: top-level
+functions, classes (and their public methods), variables and `__init__` re-exports that are public (no leading underscore,
+or named in `__all__`), parameter names/kinds/defaults, and literal constant values. A removed or changed item FAILs the
+verdict; added names are only reported. `--allow-surface-change` downgrades it to a warning for a deliberate API change.
 
 Run without --bench after each change batch; add --bench for the final validation.
 The original's harness results are cached (keyed by a hash of orig + harness + args), so
@@ -18,6 +24,7 @@ per-batch runs only execute the candidate. Keep the harness OUTSIDE both trees.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -196,6 +203,83 @@ def lint(target: Path, cfg: Path | None = None, rel: Path | None = None) -> dict
     return counts
 
 
+def _sig(fn) -> str:
+    a = fn.args
+    pos = [x.arg for x in a.posonlyargs + a.args]
+    defs = [None] * (len(pos) - len(a.defaults)) + [ast.dump(d) for d in a.defaults]
+    kw = [(x.arg, ast.dump(d) if d is not None else None) for x, d in zip(a.kwonlyargs, a.kw_defaults)]
+    return json.dumps({"pos": list(zip(pos, defs)), "posonly": len(a.posonlyargs), "vararg": a.vararg.arg if a.vararg else None,
+                       "kw": kw, "kwarg": a.kwarg.arg if a.kwarg else None, "async": isinstance(fn, ast.AsyncFunctionDef)})
+
+
+def _flat(body):
+    for n in body:
+        yield n
+        if isinstance(n, (ast.If, ast.Try, ast.With)):
+            for blk in (getattr(n, "body", []), getattr(n, "orelse", []), getattr(n, "finalbody", []),
+                        *[h.body for h in getattr(n, "handlers", [])]):
+                yield from _flat(blk)
+
+
+def surface(root: Path) -> dict:
+    """Public surface by static parse: {'file:name': description}. Nothing is imported or run."""
+    out: dict = {}
+    for p in find_py_files([str(root)]):
+        try:
+            tree = ast.parse(p.read_bytes())
+        except SyntaxError:
+            continue
+        rel = p.relative_to(root).as_posix()
+        allnames: set = set()
+        for n in _flat(tree.body):
+            if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in n.targets):
+                try:
+                    allnames = set(ast.literal_eval(n.value))
+                except Exception:
+                    pass
+        pub = lambda name: (not name.startswith("_")) or (name.startswith("__") and name.endswith("__")) or name in allnames  # noqa: E731
+        for n in _flat(tree.body):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and pub(n.name):
+                out[f"{rel}:{n.name}"] = "function " + _sig(n)
+            elif isinstance(n, ast.ClassDef) and pub(n.name):
+                out[f"{rel}:{n.name}"] = "class"
+                for m in n.body:
+                    if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and pub(m.name):
+                        out[f"{rel}:{n.name}.{m.name}"] = "method " + _sig(m)
+            elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+                targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+                for t in targets:
+                    for x in ast.walk(t):
+                        if isinstance(x, ast.Name) and pub(x.id) and x.id != "__all__":
+                            if isinstance(n.value, ast.Lambda):
+                                out[f"{rel}:{x.id}"] = "function " + _sig(n.value)
+                                continue
+                            try:
+                                val = repr(ast.literal_eval(n.value)) if n.value is not None else "?"
+                            except Exception:
+                                val = "<computed>"
+                            out[f"{rel}:{x.id}"] = "variable " + val
+            elif isinstance(n, (ast.Import, ast.ImportFrom)) and p.name == "__init__.py":
+                for al in n.names:
+                    nm = (al.asname or al.name).split(".")[0]
+                    if pub(nm):
+                        out[f"{rel}:{nm}"] = "import"
+        if allnames:
+            out[f"{rel}:__all__"] = "all " + json.dumps(sorted(allnames))
+    return out
+
+
+def _unknown_pair(a: str, b: str) -> bool:
+    """A variable whose value is computed on one side (str("x") vs "x") cannot be compared statically: existence is all we check."""
+    return a.startswith("variable ") and b.startswith("variable ") and "<computed>" in (a[9:], b[9:])
+
+
+def surface_diff(orig: Path, cand: Path) -> dict:
+    so, sc = surface(orig), surface(cand)
+    return {"removed": sorted(set(so) - set(sc)), "added": sorted(set(sc) - set(so)),
+            "changed": sorted(k for k in set(so) & set(sc) if so[k] != sc[k] and not _unknown_pair(so[k], sc[k]))}
+
+
 def parse_check(target: Path) -> list:
     errs = []
     for p in find_py_files([str(target)]):
@@ -268,6 +352,8 @@ def main() -> int:
     ap.add_argument("--bench-runs", type=int, default=7)
     ap.add_argument("--bench-warmup", type=int, default=2)
     ap.add_argument("--no-lint", action="store_true")
+    ap.add_argument("--allow-surface-change", action="store_true",
+                    help="a removed or changed public name/signature/constant is a warning, not a FAIL (deliberate API change)")
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--cache-dir", default=".isomin_cache")
     ap.add_argument("--timeout", type=int, default=900)
@@ -289,6 +375,17 @@ def main() -> int:
     out["parse_errors"] = perr
     if perr:
         out["verdict"] = "FAIL"; out["reasons"].append("candidate does not parse")
+
+    # 1b. public surface (static)
+    if not perr:
+        sd = surface_diff(orig, cand)
+        out["surface"] = {k: v[:12] for k, v in sd.items()} | {"counts": {k: len(v) for k, v in sd.items()}}
+        if sd["removed"] or sd["changed"]:
+            msg = f"public surface changed: {len(sd['removed'])} removed, {len(sd['changed'])} changed ({', '.join((sd['removed'] + sd['changed'])[:4])})"
+            if a.allow_surface_change:
+                out["reasons"].append("warning: " + msg)
+            else:
+                out["verdict"] = "FAIL"; out["reasons"].append(msg)
 
     # 2. harness: original (cached) and candidate
     if not perr:
@@ -313,7 +410,7 @@ def main() -> int:
                     if n:
                         unstable.extend(d)
                 if unstable:
-                    out["verdict"] = "HARNESS_UNSTABLE"
+                    out["verdict"] = out["verdict"] or "HARNESS_UNSTABLE"
                     out["reasons"].append("original gives different results run-to-run; "
                                           "seed randomness / freeze time / fix ordering before trusting a PASS")
                     out["unstable_examples"] = unstable[:10]
@@ -332,14 +429,14 @@ def main() -> int:
                           if any("CassetteMiss" in (ph.get("exc_type") or "") for ph in t["phases"].values()))
             passed = out["baseline"]["outcomes"].get("passed", 0)
             if not base["tests"]:
-                out["verdict"] = "NO_EVIDENCE"; out["reasons"].append("harness collected 0 tests")
+                out["verdict"] = out["verdict"] or "NO_EVIDENCE"; out["reasons"].append("harness collected 0 tests")
             elif miss:
                 out["verdict"] = "FAIL"
                 out["reasons"].append(f"baseline harness error: {len(miss)} test(s) hit a missing or stale cassette on the ORIGINAL "
                                       "(record it with record_fixtures.py or write it with make_cassette()); identical failures are not evidence")
                 out["baseline_cassette_misses"] = miss[:10]
             elif passed == 0:
-                out["verdict"] = "NO_EVIDENCE"
+                out["verdict"] = out["verdict"] or "NO_EVIDENCE"
                 out["reasons"].append("every test fails on the ORIGINAL: the candidate would only be compared against identical failures")
             else:
                 cr = run_harness(cand, harness, pargs, a.timeout, a.freeze_time, proot, a.freeze_mode)

@@ -6,7 +6,7 @@ Keep all four files in one folder.
 | File | Role |
 |---|---|
 | `triage.py` | Metrics, risk scan, profile, hotspots, recommended mode |
-| `validate.py` | Golden-master diff of orig vs candidate, parse, lint delta, size delta, benchmark |
+| `validate.py` | Golden-master diff of orig vs candidate, public-surface diff, parse, lint delta, size delta, benchmark |
 | `iso_pytest_plugin.py` | Captures observables per test (loaded by validate.py) |
 | `iso_common.py` | Shared metrics, risk scan, network guard |
 
@@ -57,6 +57,9 @@ ISOMIN_FREEZE='2026-11-20 13:30:00' docker/isomin-docker IMAGE WORKDIR triage.py
 ```
 
 The container has no network; `WORKDIR` is mounted at `/work`.
+
+## Public surface (validate.py)
+validate also parses orig and cand (no execution) and compares the public surface: public functions, classes and methods with their parameter names and defaults, public variables with literal values, `__all__`, and `__init__` re-exports. A removed or changed item FAILs (`surface` lists it); added names are only reported. A harness that imports just the function under test cannot see these. Pass `--allow-surface-change` for a deliberate API change (it becomes a warning). Private `_names` are not compared.
 
 ## Clock freezing and project layout (validate.py)
 
