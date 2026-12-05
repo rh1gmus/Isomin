@@ -163,11 +163,13 @@ first differing observation. Use it for pure functions with a large input space 
 Point it at a directory and it finds every Python project in it, classifies how provable each one is, and writes plan documents. It is static only: it never imports, runs or edits the target, and it refuses an `--out` inside the target.
 
 ```bash
-python isomin_survey.py ~/code --out plans/ [--exclude vendor_dir] [--max-files 5000]
+python isomin_survey.py ~/code --out plans/ [--exclude vendor_dir] [--max-files 5000] [--profiles profiles/]
 ```
 Writes `plans/index.md`, `plans/survey.json` and one `plans/projects/<project>.md` per project. Documents come from templates (no AI), carry no timestamps or absolute paths, and a rerun on the same tree gives identical files.
 
 A project is a directory with `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile` or `requirements*.txt`, or a `.git` entry (so a repository with no marker file is still one project); only loose scripts outside any of these form a `(root)` project. Virtualenvs (any `pyvenv.cfg`), caches, build output, vendored code and symlinks are skipped and listed. Readiness classes: `has-tests`, `scaffoldable`, `needs-mocks`, `analysis-only`; the class says what proof is available and whether a branch edit would be allowed later. Exact copies (same files, same contents) are grouped and named, and projects that share at least half of their non-trivial files are marked similar, so a copied project is planned once. A test-named file with no test functions is called out. Rankings are by complexity and are labelled unmeasured: complexity is not cost. Possible secrets are flagged by location and kind, never copied.
+
+**Profiles.** Every has-tests plan carries a ready `isomin_profile.py` command with the src and tests paths inferred (a `src/` tree, or packages at the root with `--only`). The survey itself still executes nothing. Run those commands yourself (in the runner image, on a `git archive`), save each result as `profiles/<project id>.json` (ids are in `index.md`), and rerun the survey with `--profiles profiles/`: the plan then gains **Measured priorities** (hotspots from the project's own tests, plus the functions no test reaches), and the index gets a Profile column. Result files that are not `isomin_profile.py` output, or that belong to projects that are not has-tests, are ignored. A profile whose tests did not run gives no numbers. `survey.json` is now schema `isomin.survey/2` (adds `profile_layout` and `profile` per project).
 
 ## Apply fixes on a branch: isomin_apply.py
 
