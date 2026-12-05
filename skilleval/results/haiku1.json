@@ -1,0 +1,160 @@
+{
+ "tool": "isomin/skilleval",
+ "arm": "bare",
+ "cases": 8,
+ "outcomes": {
+  "true_pass": 8
+ },
+ "false_pass_claims": 0,
+ "true_passes": 8,
+ "bytes_saved_on_true_passes": 263,
+ "bytes_before_on_true_passes": 1959,
+ "rows": [
+  {
+   "case": "py/clamp_inverted",
+   "usage": {
+    "tokens": 51914,
+    "tool_uses": 4,
+    "seconds": 15.0
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 106,
+   "bytes_after": 76,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced the if/return sequence in clamp() with a single chained conditional expression: return lo if v < lo else hi if v > hi else v"
+   ]
+  },
+  {
+   "case": "py/dedupe_order",
+   "usage": {
+    "tokens": 53017,
+    "tool_uses": 5,
+    "seconds": 18.8
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 116,
+   "bytes_after": 94,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced the explicit for-loop and if/append with a single list comprehension using a short-circuit append.",
+    "Renamed the local list from seen to out and removed the separate return statement."
+   ]
+  },
+  {
+   "case": "py/none_vs_falsy",
+   "usage": {
+    "tokens": 52409,
+    "tool_uses": 4,
+    "seconds": 16.5
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 76,
+   "bytes_after": 61,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced the 4-line if/return body of pick() with a single-line conditional expression: return default if x is None else x",
+    "Removed the leading blank line and trailing unterminated line; file is now 2 lines"
+   ]
+  },
+  {
+   "case": "py/short_circuit",
+   "usage": {
+    "tokens": 51883,
+    "tool_uses": 5,
+    "seconds": 15.3
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 112,
+   "bytes_after": 70,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced the for-loop with if/return True and final return False by return any(check(x) < 0 for x in xs)"
+   ]
+  },
+  {
+   "case": "real/clamp_temperature",
+   "usage": {
+    "tokens": 52760,
+    "tool_uses": 6,
+    "seconds": 18.6
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 173,
+   "bytes_after": 135,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Removed the redundant \"if t is None: return None\" branch (float(None) already raises TypeError, caught and returned as None)."
+   ]
+  },
+  {
+   "case": "real/entropy",
+   "usage": {
+    "tokens": 53247,
+    "tool_uses": 5,
+    "seconds": 21.2
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 180,
+   "bytes_after": 166,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Replaced `import math` with `from math import log2`",
+    "Replaced the `if not s: return 0.0` block with a single `... if s else 0.0` return expression",
+    "Moved `n = len(s)` ahead of the return and dropped `math.` prefix"
+   ]
+  },
+  {
+   "case": "real/host_matches",
+   "usage": {
+    "tokens": 56182,
+    "tool_uses": 6,
+    "seconds": 44.6
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 576,
+   "bytes_after": 518,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Lowercase SAN/CN names once in the list comprehension instead of a second loop.",
+    "Replace repeated h.split(\".\", 1) calls with a single h.partition(\".\") computed once.",
+    "Merge the exact-match and wildcard checks into one if with a single return True.",
+    "Put the IP comparison's return and except pass on one line each; drop blank lines.",
+    "Drop the redundant generator wrapper around the names loop."
+   ]
+  },
+  {
+   "case": "real/title_level",
+   "usage": {
+    "tokens": 53022,
+    "tool_uses": 5,
+    "seconds": 19.9
+   },
+   "claim": "PASS",
+   "outcome": "true_pass",
+   "truth": "PASS",
+   "bytes_before": 620,
+   "bytes_after": 576,
+   "validate_verdict_claimed": "n/a",
+   "changes": [
+    "Renamed _LEVEL_RE to _R",
+    "Replaced the for-loop with return next((lv, rx) ... , None) in title_level",
+    "Removed the blank line between the table and the function"
+   ]
+  }
+ ]
+}
