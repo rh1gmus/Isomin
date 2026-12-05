@@ -6,7 +6,11 @@ Every document comes from templates over measured facts (no AI), so a rerun on t
 byte-identical output (no timestamps, no absolute paths).
 
 Usage:
-  isomin_survey.py DIR --out OUTDIR [--exclude NAME_OR_GLOB ...] [--max-files N] [--max-file-kb N]
+  isomin_survey.py DIR --out OUTDIR [--exclude NAME_OR_GLOB ...] [--max-files N] [--max-file-kb N] [--profiles PROFDIR]
+
+--profiles PROFDIR reads isomin_profile.py results named <project id>.json (ids are in index.md). The survey still executes
+nothing: has-tests plans always carry the ready-made profile command, and where a result file exists the plan gains a
+"Measured priorities" section (hotspots from the project's own tests, and the functions no test reaches).
 
 Writes OUTDIR/index.md, OUTDIR/survey.json and OUTDIR/projects/<slug>.md, and prints a JSON summary.
 OUTDIR must be outside DIR.
@@ -40,7 +44,7 @@ try:
 except ImportError:  # python < 3.11
     tomllib = None
 
-SCHEMA = "isomin.survey/1"
+SCHEMA = "isomin.survey/2"
 MARKERS = ("pyproject.toml", "setup.py", "setup.cfg", "Pipfile")
 REQ_RX = re.compile(r"^requirements.*\.txt$")
 TOOLING_DIRS = SKIP_DIRS | {"site-packages", ".eggs", ".nox", "htmlcov", ".cache", ".idea", ".vscode"}
@@ -255,8 +259,76 @@ def analyze(root: Path, owner: str, files: list[Path], used_slugs: set[str]) -> 
             "_file_hashes": hashes,
             "totals": totals, "risks": risks, "deps": read_deps(pdir),
             "class": cls, "class_reasons": reasons, "branch_edits": EDITS[cls], "mode": mode,
+            "profile_layout": profile_layout([rel(f) for f in src], test_dirs), "profile": None,
             "priority_files": per_file[:TOP_N], "priority_functions": funcs[:TOP_N],
             "high_complexity": sum(1 for x in funcs if x["cc"] >= HIGH_CC)}
+
+
+def profile_layout(src_rels: list[str], test_dirs: list[str]) -> dict:
+    """Where isomin_profile.py should look: a src/ tree, or packages at the project root (then --only names them)."""
+    tops = sorted({r.split("/")[0] for r in src_rels if "/" in r})
+    if tops == ["src"]:
+        src, only = "src", []
+    else:
+        src, only = ".", tops
+    tt = sorted({d.split("/")[0] if d != "." else "." for d in test_dirs})
+    tests = "tests" if "tests" in tt else (tt[0] if tt else "tests")
+    return {"src": src, "only": only, "tests": tests}
+
+
+def load_profiles(pdir: Path | None) -> dict[str, dict]:
+    """isomin_profile.py outputs by project id. Anything that is not one is ignored, never trusted."""
+    out: dict[str, dict] = {}
+    for f in sorted(pdir.glob("*.json")) if pdir and pdir.is_dir() else []:
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if isinstance(d, dict) and d.get("tool") == "isomin/profile" and isinstance(d.get("verdict"), str):
+            out[f.stem] = {"verdict": d["verdict"], "pytest_tail": str(d.get("pytest_tail", ""))[:160], "runs": d.get("runs"),
+                           "suite_wall_s": d.get("suite_wall_s"), "src_functions": d.get("src_functions"),
+                           "measured_pct": d.get("measured_pct"), "unmeasured_functions": d.get("unmeasured_functions"),
+                           "src_self_time_s": d.get("src_self_time_s"),
+                           "hotspots": [{k: h.get(k) for k in ("file", "func", "line", "ncalls", "tottime_s", "pct_of_src")}
+                                        for h in (d.get("hotspots") or [])[:10] if isinstance(h, dict)],
+                           "unmeasured": [{k: u.get(k) for k in ("file", "func", "line")} for u in (d.get("unmeasured") or [])[:30] if isinstance(u, dict)]}
+    return out
+
+
+def profile_cell(p: dict) -> str:
+    pr = p.get("profile")
+    if not pr:
+        return "-"
+    return {"PROFILED": f"{pr['measured_pct']}% measured", "PROFILED_WITH_FAILURES": f"{pr['measured_pct']}% measured, tests failing"}.get(pr["verdict"], pr["verdict"])
+
+
+def profile_section(p: dict) -> list[str]:
+    where = p["path"] if p["path"] != "." else "<DIR>"
+    lay = p["profile_layout"]
+    base = f"/work/{where}" if where != "<DIR>" else "/work"
+    cmd = (f"docker/isomin-docker IMAGE <DIR> isomin_profile.py --src {base}/{lay['src']}".replace("/./", "/").rstrip("/")
+           + "".join(f" --only {o}" for o in lay["only"]) + f" --tests {base}/{lay['tests']} --project-root {base}")
+    L = ["## Profile through the tests", "",
+         "Run this to measure which functions the project's own tests spend time in (it executes the tests, so only in the runner image, "
+         "on a `git archive` of the committed tree; deselect tests that need `git`/`docker`):", "", f"    {cmd}", ""]
+    pr = p.get("profile")
+    if not pr:
+        return L + ["No profile result was supplied (`--profiles`).", ""]
+    if pr["verdict"] in ("TESTS_DID_NOT_RUN", "NO_TESTS", "ERROR", "timeout"):
+        return L + [f"**Profile result: {pr['verdict']}.** The tests did not run, so there are no numbers. Fix the runner image or the test selection and rerun.", ""]
+    L += ["## Measured priorities", "",
+          f"From the project's own tests (a proxy for real load, not a measurement of it): {pr['pytest_tail']}. "
+          f"{pr['measured_pct']}% of {pr['src_functions']} source functions were called by a test; src self-time {pr['src_self_time_s']}s."]
+    if pr["verdict"] == "PROFILED_WITH_FAILURES":
+        L += ["", "**Some tests fail, so treat these numbers with care and do not start edits: the baseline must pass first.**"]
+    L += [""]
+    if pr["hotspots"]:
+        L += table(["Function", "Where", "Calls", "Self s", "% of src"],
+                   [[f"`{h['func']}`", f"`{h['file']}:{h['line']}`", h["ncalls"], h["tottime_s"], h["pct_of_src"]] for h in pr["hotspots"]])
+    if pr["unmeasured_functions"]:
+        L += ["", f"{pr['unmeasured_functions']} function(s) no test reaches have no timing evidence; a speed claim there is unsupported until a harness covers them"
+              + (": " + ", ".join(f"`{u['file']}:{u['func']}`" for u in pr["unmeasured"][:10]) + (", ..." if pr["unmeasured_functions"] > 10 else "")) + "."]
+    return L + [""]
 
 
 def find_duplicates(projects: list[dict]) -> list[list[str]]:
@@ -361,9 +433,13 @@ def render_project(p: dict) -> str:
               + ", ".join(f"`{s['where']}` ({s['kind']})" for s in r["secrets_flagged"][:10])]
     if t["parse_errors"]:
         L += ["- Files that do not parse: " + ", ".join(f"`{e['file']}`" for e in t["parse_errors"][:10])]
-    L += ["", "## Static priorities (unmeasured)", "",
+    L += [""]
+    if p["class"] == "has-tests":
+        L += profile_section(p)
+    L += ["## Static priorities (unmeasured)", "",
           "Ranked by decision points, not by runtime. Complexity is not cost: a complex function can be cold. "
-          "Profile through the project's tests before choosing what to change.", ""]
+          + ("Prefer the measured priorities above." if p.get("profile") and p["profile"]["verdict"] in ("PROFILED", "PROFILED_WITH_FAILURES")
+             else "Profile through the project's tests before choosing what to change."), ""]
     if p["priority_files"]:
         L += table(["File", "Code lines", "Functions", "Max cc", "Total cc"],
                    [[f"`{x['file']}`", x["code_lines"], x["functions"], x["cc_max"], x["cc_sum"]] for x in p["priority_files"]])
@@ -375,10 +451,11 @@ def render_project(p: dict) -> str:
     L += ["", "## Suggested order", "",
           "1. Establish the proof (section above). Without it, stop here.",
           "2. Run mechanical fixes first (`autofix.py`), one rule group at a time, on a branch.",
-          "3. Profile through the tests, then take the files that cost time, one at a time.",
+          "3. " + ("Take the measured hotspots, one at a time." if p.get("profile") and p["profile"]["verdict"] == "PROFILED"
+                   else "Profile through the tests (`isomin_profile.py`), then take the files that cost time, one at a time."),
           "4. Report each change with its verdict; revert anything that is not a clean PASS.", "",
           "## Limits", "",
-          "Static analysis only: no profile, no dependency install, and the tests were not run, so they may fail or need services. "
+          "Static analysis" + (" plus a supplied test-suite profile" if p.get("profile") else " only: no profile") + ". The survey installed nothing and ran nothing. "
           "Gains are unknown until measured."]
     return "\n".join(L) + "\n"
 
@@ -395,10 +472,10 @@ def render_index(name: str, projects: list[dict], skipped: dict, truncated: bool
     L = [f"# Isomin survey: {name}", "",
          "Static survey, generated from templates. Nothing was executed or edited, and a rerun on the same tree gives the same files.", "",
          "## Projects", ""]
-    L += table(["Project", "Readiness", "Source files", "Code lines", "Tests", "Risk flags", "Mode", "Duplicates", "Plan"],
+    L += table(["Project", "Readiness", "Source files", "Code lines", "Tests", "Risk flags", "Mode", "Duplicates", "Profile", "Plan"],
                [[f"`{p['name']}`", p["class"], p["files"]["source"], p["totals"]["code_lines"], p["test_functions"],
                  ", ".join(sorted(p["risks"]["side_effects"]) + (["secrets"] if p["risks"]["secrets_flagged"] else [])) or "-",
-                 p["mode"]["mode"], dup_cell(p), f"[{p['id']}](projects/{p['id']}.md)"] for p in projects])
+                 p["mode"]["mode"], dup_cell(p), profile_cell(p), f"[{p['id']}](projects/{p['id']}.md)"] for p in projects])
     if groups:
         L += ["", "## Exact duplicates", "", "Each group has identical files and contents; work on the first, carry changes to the rest.", ""]
         L += [f"- {', '.join(f'`{i}`' for i in g)}" for g in groups]
@@ -423,6 +500,7 @@ def main() -> int:
     ap.add_argument("--exclude", action="append", default=[], help="directory name, relative path or glob to skip (repeatable)")
     ap.add_argument("--max-files", type=int, default=5000)
     ap.add_argument("--max-file-kb", type=int, default=1024)
+    ap.add_argument("--profiles", help="directory of isomin_profile.py results named <project id>.json")
     a = ap.parse_args()
     root, out = Path(a.dir).resolve(), Path(a.out).resolve()
     if not root.is_dir():
@@ -437,8 +515,10 @@ def main() -> int:
     owned = assign(root, pyfiles, markers)
     projects = [analyze(root, owner, owned[owner], used) for owner in sorted(owned)]
     groups = find_duplicates(projects)
+    profs = load_profiles(Path(a.profiles).resolve() if a.profiles else None)
     for p in projects:
         del p["_file_hashes"]
+        p["profile"] = profs.get(p["id"]) if p["class"] == "has-tests" else None
     (out / "projects").mkdir(parents=True, exist_ok=True)
     for p in projects:
         (out / "projects" / f"{p['id']}.md").write_text(render_project(p), encoding="utf-8")
@@ -453,7 +533,7 @@ def main() -> int:
     for p in projects:
         counts[p["class"]] = counts.get(p["class"], 0) + 1
     print(json.dumps({"tool": "isomin/survey", "schema": SCHEMA, "projects": len(projects), "classes": counts,
-                      "duplicate_groups": len(groups), "files_analyzed": len(pyfiles), "skipped": {k: len(v) for k, v in sorted(skipped.items())},
+                      "duplicate_groups": len(groups), "profiles_used": sum(bool(p["profile"]) for p in projects), "files_analyzed": len(pyfiles), "skipped": {k: len(v) for k, v in sorted(skipped.items())},
                       "truncated": truncated, "out": str(out), "stale_plan_files": stale}))
     return 0
 

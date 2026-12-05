@@ -319,6 +319,24 @@ check("survey: finds an exact copy of a project (same files and contents) and na
 check("survey: finds similar projects by shared non-trivial files, ignoring tiny files", [x["id"] for x in dp["lib_b"]["similar"]] == ["lib_a"] and dp["lib_a"]["similar"][0]["pct"] == 67 and not dp["tools"]["similar"] and not dp["svc"]["similar"], dp["lib_b"])
 check("survey: the plan and index say which project is a copy or similar", b"Exact copy of `app`" in o1["projects/app_copy.md"] and b"Similar to `lib_a`" in o1["projects/lib_b.md"] and b"Exact duplicates" in o1["index.md"])
 check("survey: a test-named file with no test functions is called out", b"contain no test functions" in o1["projects/tools.md"] and dp["tools"]["exact_of"] is None)
+PD = pathlib.Path("/tmp/iso_survey_prof"); shutil.rmtree(PD, ignore_errors=True); PD.mkdir()
+_prof = {"tool": "isomin/profile", "verdict": "PROFILED", "pytest_tail": "2 passed in 0.1s", "runs": 1, "suite_wall_s": [0.1], "src_functions": 4,
+         "measured_pct": 75, "unmeasured_functions": 1, "src_self_time_s": 0.5,
+         "hotspots": [{"file": "app/core.py", "func": "f", "line": 1, "ncalls": 9, "tottime_s": 0.4, "pct_of_src": 80.0}],
+         "unmeasured": [{"file": "app/core.py", "func": "never", "line": 9}]}
+(PD / "app.json").write_text(json.dumps(_prof))
+(PD / "app_copy.json").write_text(json.dumps({**_prof, "verdict": "TESTS_DID_NOT_RUN"}))
+(PD / "svc.json").write_text(json.dumps({**_prof, "tool": "something-else"}))
+(PD / "junk.json").write_text("{not json")
+svp = run("isomin_survey.py", str(T), "--out", "/tmp/iso_survey_out3", "--profiles", str(PD))
+op = out_files("/tmp/iso_survey_out3")
+check("survey: reads profile results for has-tests projects only, ignoring files that are not isomin_profile output", svp.get("profiles_used") == 2, svp)
+check("survey: a profiled plan gains Measured priorities with hotspots and unmeasured functions", b"## Measured priorities" in op["projects/app.md"] and b"`f`" in op["projects/app.md"] and b"app/core.py:never" in op["projects/app.md"])
+check("survey: a profile that did not run gives no numbers and says so", b"TESTS_DID_NOT_RUN" in op["projects/app_copy.md"] and b"## Measured priorities" not in op["projects/app_copy.md"])
+check("survey: has-tests plans carry the ready profile command with the inferred src and tests paths", b"isomin_profile.py --src /work/app/src --tests /work/app/tests --project-root /work/app" in op["projects/app.md"] and b"isomin_profile.py --src" not in op["projects/svc.md"])
+check("survey: without --profiles the plan shows no measured section and stays byte-identical to before", b"Measured priorities" not in o1["projects/app.md"] and b"No profile result was supplied" in o1["projects/app.md"])
+check("survey: profile output has no absolute paths", all(b"/tmp/" not in v for v in op.values()))
+shutil.rmtree(PD, ignore_errors=True)
 bad = subprocess.run([sys.executable, f"{SC}/isomin_survey.py", str(T), "--out", str(T / "plans")], capture_output=True, text=True)
 check("survey: refuses an output directory inside the target", bad.returncode == 2 and not (T / "plans").exists(), bad.stdout[-120:])
 
